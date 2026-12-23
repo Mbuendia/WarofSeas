@@ -3,11 +3,11 @@ import { FACTIONS, type FactionId } from '../core/config';
 import { FOG_U, GLSL_COMMON, GLSL_FOG, U, bake } from './shared';
 
 /** Capas de la textura de materiales. */
-export const M = { madera: 0, hierro: 1, cuerda: 2, lona: 3, piedra: 4, yeso: 5, teja: 6, piel: 7, paja: 8, acero: 9 } as const;
+export const M = { madera: 0, hierro: 1, cuerda: 2, lona: 3, piedra: 4, yeso: 5, teja: 6, piel: 7, paja: 8, acero: 9, costra: 10, ventosa: 11, quitina: 12 } as const;
 export const MAXH = 28, MAXG = 128;
 
 export function initMaterials(r: THREE.WebGLRenderer) {
-  const S = 512, N = 10, data = new Uint8Array(S * S * 4 * N);
+  const S = 512, N = 13, data = new Uint8Array(S * S * 4 * N);
   for (let l = 0; l < N; l++) data.set(bake(r, /* glsl */`
     #define LAYER ${l}
     float pv(vec2 p,vec2 n){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(mod(i,n)),h21(mod(i+vec2(1,0),n)),f.x),mix(h21(mod(i+vec2(0,1),n)),h21(mod(i+vec2(1,1),n)),f.x),f.y); }
@@ -36,6 +36,19 @@ export function initMaterials(r: THREE.WebGLRenderer) {
       #elif LAYER==9
         // plancha de acero pintada: costuras cada metro y doble fila de remaches
         vec2 q=u*vec2(2.,2.),f=fract(q); float id=h21(mod(floor(q),2.)+3.); vec2 e=min(f,1.-f); float seam=smoothstep(.0,.012,min(e.x,e.y)); vec2 rp=vec2(fract(u.x*28.)-.5,fract(u.y*28.)-.5)/28.*2.; float ru=1.,rl=min(length(vec2(rp.x,e.y-.045)),length(vec2(e.x-.045,rp.y))); float rv=smoothstep(.016,.004,rl); float dirt=pf(u,vec2(5,5)),st=pv(vec2(u.x*46.,u.y*3.),vec2(46,3)); return vec3(seam*.35+rv*.5+pf(u,vec2(9,9))*.12,.44+id*.03+dirt*.07-st*.035-(1.-seam)*.16+rv*.02,.42+dirt*.3);
+      #elif LAYER==10
+        // costra de mar: paño podrido con sal en los bultos y percebes a corros, cada uno con su boca
+        float g=pf(u,vec2(7,7)),f=pf(u,vec2(27,27)),e=pf(u+.31,vec2(74,74)),z=smoothstep(.47,.62,pf(u+.57,vec2(4,4))),h=g*.7+f*.75+e*.3,m=0.;
+        for(int i=0;i<3;i++){ float n=i==0?15.:i==1?28.:49.; vec2 p=u*n,c=floor(p); for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 o=vec2(x,y),id=mod(c+o,n)+float(i)*17.,q=h22(id); if(h21(id+3.)<mix(.95,i==0?.55:.4,z)) continue; vec2 v=o+.15+.7*q-fract(p); float a=atan(v.y,v.x),d=length(v)/(.2+.3*q.x*q.y+.06*sin(a*3.+q.x*30.)+.025*sin(a*9.+q.y*20.)),k=smoothstep(1.,.3,d)*(1.+.2*sin(a*9.+q.y*20.)*smoothstep(.2,.7,d))-.95*smoothstep(.36,.14,d+.1*q.y); h=max(h,h*.6+k*(i==0?1.8:i==1?1.15:.7)); m=max(m,smoothstep(1.,.6,d)*(1.-.85*smoothstep(.38,.16,d))); } }
+        return vec3(h,m>.02?.52+m*.42:.06+.44*smoothstep(.3,.78,f*.62+e*.38),.97-m*.1);
+      #elif LAYER==11
+        // piel de pulpo: papilas blandas, poros y lunares
+        float b=pf(u,vec2(5,5)),f=pf(u,vec2(44,44)),d=0.,s=0.; for(int i=0;i<2;i++){ float n=i==0?21.:8.; vec2 p=u*n,c=floor(p); for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 o=vec2(x,y),id=mod(c+o,n)+float(i)*31.,q=h22(id); float l=length(o+q-fract(p)); if(i==0) d=max(d,smoothstep(.62,.05,l)*(.4+.6*q.x)); else s=max(s,smoothstep(.12+.36*q.y*q.y,.04,l)); } }
+        return vec3(b*.7+d*.7+f*.35,.6-s*.36+(f-.5)*.34+d*.08,.3+f*.24+s*.08);
+      #elif LAYER==12
+        // caparazón: gránulos en relieve, picaduras y brillo desigual
+        float b=pf(u,vec2(4,4)),f=pf(u,vec2(50,50)),d=0.,k=0.; for(int i=0;i<2;i++){ float n=i==0?23.:47.; vec2 p=u*n,c=floor(p); for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 o=vec2(x,y),id=mod(c+o,n)+float(i)*11.,q=h22(id); float l=length(o+.15+.7*q-fract(p))/(.18+.26*q.x*q.x); if(i==0) d=max(d,smoothstep(1.,.2,l)*step(.45,q.y)); else k=max(k,smoothstep(1.,.3,l)*step(.6,q.y)); } }
+        return vec3(b*.8+d*1.1-k*.35+f*.12,.36+b*.26+d*.34-k*.12,.3+b*.2+k*.2);
       #else
         float n=pv(vec2(u.x*160.,u.y*7.+pv(u*20.,vec2(20))*1.),vec2(160,7))*.6+pv(vec2(u.x*70.,u.y*12.),vec2(70,12))*.4; return vec3(n,.24+n*.36,.98);
       #endif

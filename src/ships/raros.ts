@@ -1,7 +1,7 @@
 // Barcos de receta: el monitor, el lanzamisiles y el submarino, y los adornos de los de madera.
 import { FACTIONS } from '../core/config';
 import { lerp } from '../render/shared';
-import { bridge, type Hull } from './build';
+import type { Hull } from './build';
 import { C, PB, TR, add, sailor, type Mat, type V3 } from './pieces';
 import { BLANCO, GRIS, LUZ, NEGRO, anchors, box, cowl, funnel, lifeboat, portholes, prism, rails, tripod, turret, windows, type Ctx } from './steel';
 
@@ -107,27 +107,5 @@ function cursed(c: Ctx, poop: number) {
   for (const [i, p] of torches(h).entries()) b.piece('antorcha', 0.97 + i * 0.001, C.hierro, () => { const s = Math.sign(p[0]); b.beam([p[0] - s * 0.7, p[1] - 1.7, p[2]], [p[0], p[1] - 0.45, p[2]], 0.12, 0.12, [0, 0, 1]); b.lathe([p[0], p[1] - 0.5, p[2]], [[0.08, 0], [0.24, 0.15], [0.32, 0.5], [0.26, 0.5], [0.1, 0.2]], 8); });
   // jirones colgando de las vergas y cadenas del ancla
   for (const m of d.masts) for (const [y, w] of m.sails) for (let i = 0; i < 5; i++) { b.mast = d.masts.indexOf(m) + 1; b.piece('jiron', 0.965, { c: '#1b1f20', l: 3 }, () => { const x = (b.r() - 0.5) * w, z = m.z + 0.7 + m.r, L = 1.5 + b.r() * 3; b.grid(1, 5, (u, v) => [x + (u - 0.5) * 0.5 * (1 - v * 0.7) + Math.sin(v * 5 + i) * 0.15, y - v * L, z + Math.sin(v * 4 + i * 2) * 0.3], (u, v) => [u, v * 2], () => [0, 0, 1]); }); b.mast = 0; }
-  if (spec.faction === 'pirata') captain(b, bridge(spec.cls));
   void dk; void poop; void zs;
-}
-/** Davy Jonás: capitán ahogado, con barba de cabos y algas, cuernas de coral, un farol de rape y un ancla por mano. */
-function captain(b: PB, at: V3) {
-  const COAT: Mat = { c: '#26332e', l: C.lona.l }, SKIN: Mat = { c: '#7d9a86', l: C.piel.l, r: 0.5 }, CORAL: Mat = { c: '#a8584a', l: C.hueso.l, r: 0.8 }, WEED: Mat = { c: '#3f5a3a', l: C.cuerda.l }, EYE: Mat = { c: '#6dffc0', l: 7, e: 1 }, tag = 'capitan', o = 0.985;
-  b.at(TR(at[0], at[1], at[2], 0, 1.55), () => {
-    b.piece(tag, o, COAT, () => { for (const s of sides) { b.use(C.cuero); b.tube([[0.12 * s, 0.75, 0], [0.14 * s, 0.4, 0.03], [0.15 * s, 0.05, 0]], 0.095, 8); b.ball([0.15 * s, 0.06, 0.08], [0.08, 0.07, 0.17], 8); }
-      b.use(COAT); b.lathe([0, 0, 0], [[0.42, 0.28], [0.33, 0.6], [0.24, 0.98], [0.27, 1.25], [0.31, 1.46], [0.22, 1.56], [0.1, 1.6]], 16, 1, 0.75); b.use(C.bronce); for (let i = 0; i < 5; i++) b.ball([0.07, 0.95 + i * 0.12, 0.2], [0.02, 0.02, 0.02], 5); b.use(C.cuero); b.lathe([0, 0.93, 0], [[0.255, 0], [0.265, 0.04], [0.255, 0.09]], 14, 1, 0.78);
-      for (let i = 0; i < 12; i++) { const a = i * 2.4; b.use(i % 2 ? CORAL : C.hueso); b.ball([Math.sin(a) * 0.27, 1.42 + Math.cos(a * 3) * 0.08, Math.cos(a) * 0.2], [0.05, 0.05, 0.05], 5); } });
-    b.piece(tag, o + 0.001, SKIN, () => { b.ball([0, 1.82, 0.02], [0.13, 0.18, 0.15], 14); b.tube([[0, 1.82, 0.13], [0, 1.77, 0.21]], t => 0.035 - t * 0.012, 6); b.use(EYE); for (const s of sides) b.ball([s * 0.055, 1.86, 0.145], [0.026, 0.018, 0.02], 7);
-      // barba: cabos, algas y una cadena
-      for (let i = 0; i < 17; i++) { const a = (i / 16 - 0.5) * 2.5, L = 0.42 + ((i * 7) % 5) * 0.08; b.use(i % 3 === 0 ? C.cuerda : i % 3 === 1 ? WEED : { c: '#2c4434', l: C.cuerda.l }); b.tube([[Math.sin(a) * 0.11, 1.75, 0.05 + Math.cos(a) * 0.1], [Math.sin(a) * 0.17, 1.62, 0.1 + Math.cos(a) * 0.14], [Math.sin(a) * 0.2 + Math.sin(i * 3) * 0.03, 1.75 - L, 0.12 + Math.cos(a) * 0.14 + Math.sin(i * 5) * 0.03]], t => 0.034 * (1 - t * 0.7), 6); }
-      b.use(C.hierro); for (let i = 0; i < 7; i++) b.ball([-0.05 + i * 0.012, 1.62 - i * 0.055, 0.28], [0.022, 0.03, 0.015], 5); });
-    // bicornio roto y cuernas de coral
-    b.piece(tag, o + 0.002, { c: '#171a1a', l: C.lona.l }, () => { b.lathe([0, 1.93, 0], [[0.16, 0], [0.15, 0.12], [0.08, 0.2], [0, 0.21]], 12); b.grid(12, 1, (u, v) => { const a = u * TAU, r = v ? 0.36 : 0.13; return [Math.sin(a) * r * 1.15, 1.94 + (v ? 0.1 + Math.abs(Math.cos(a)) * 0.2 : 0), Math.cos(a) * r * 0.75]; }, (u, v) => [u * 3, v], () => [0, 1, 0]); b.grid(12, 1, (u, v) => { const a = u * TAU, r = v ? 0.36 : 0.13; return [Math.sin(a) * r * 1.15, 1.935 + (v ? 0.1 + Math.abs(Math.cos(a)) * 0.2 : 0), Math.cos(a) * r * 0.75]; }, (u, v) => [u * 3, v], () => [0, -1, 0]);
-      b.use(CORAL); for (const s of sides) { b.tube([[s * 0.12, 2.0, -0.02], [s * 0.26, 2.2, -0.04], [s * 0.3, 2.48, 0.02]], t => 0.036 * (1 - t * 0.6), 6); for (const [x, y, q, w] of [[0.24, 2.17, 0.42, 2.3], [0.29, 2.34, 0.17, 2.52], [0.3, 2.42, 0.42, 2.55]]) b.tube([[s * x, y, -0.02], [s * q, w, 0.03]], t => 0.024 * (1 - t * 0.7), 5); } });
-    // farol de rape
-    b.piece(tag, o + 0.003, SKIN, () => { b.tube([[0.06, 1.98, 0.12], [0.16, 2.34, 0.34], [0.26, 2.28, 0.62], [0.27, 2.02, 0.68]], t => 0.02 - t * 0.009, 6); b.use(EYE); b.ball([0.27, 1.96, 0.685], [0.05, 0.065, 0.05], 8); });
-    // brazo izquierdo con ancla, derecho señalando
-    b.piece(tag, o + 0.004, COAT, () => { b.tube([[0.28, 1.45, 0], [0.42, 1.2, 0.1], [0.4, 1.15, 0.42]], t => 0.1 - t * 0.02, 8); b.use(C.hierro); b.tube([[0.4, 1.15, 0.4], [0.4, 1.1, 0.95]], 0.04, 7); b.tube([[0.18, 1.18, 0.78], [0.27, 1.12, 0.95], [0.4, 1.1, 1.0], [0.53, 1.12, 0.95], [0.62, 1.18, 0.78]], 0.038, 7); for (const s of sides) b.tube([[0.4 + s * 0.22, 1.18, 0.78], [0.4 + s * 0.3, 1.2, 0.86]], t => 0.07 * (1 - t), 5);
-      b.use(COAT); b.tube([[-0.28, 1.45, 0], [-0.44, 1.4, 0.24], [-0.42, 1.55, 0.6]], t => 0.095 - t * 0.02, 8); b.use(SKIN); b.ball([-0.42, 1.57, 0.66], [0.05, 0.055, 0.06], 7); b.tube([[-0.42, 1.59, 0.68], [-0.41, 1.62, 0.86]], t => 0.022 - t * 0.008, 5); });
-  });
 }
