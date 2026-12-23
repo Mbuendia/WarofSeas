@@ -13,14 +13,14 @@ export interface Save {
   /** Mejor ritmo de oro por segundo de un viaje: las rutas comerciales pagan una parte. */
   rate: number;
   stats: { earned: number; sunk: number; trips: number; deaths: number; time: number };
-  settings: { quality: number; volume: number; music: number; sens: number; invertY: boolean };
+  settings: { quality: number; volume: number; music: number; sens: number; invertY: boolean; /** Panel de daño por segundo desplegado. */ dps: boolean };
 }
 export function newSave(): Save {
   const up = Object.fromEntries(UPGRADES.map(u => [u.id, 0])) as Record<UpgradeId, number>;
   return {
     v: 2, faction: null, gold: 0, ship: 0, weapon: 0, up, bestZone: 0, legend: 0, won: false, seenIntro: false, queen: false, ports: [], port: -1, seen: '', rate: 0,
     stats: { earned: 0, sunk: 0, trips: 0, deaths: 0, time: 0 },
-    settings: { quality: 2, volume: 0.7, music: 0.7, sens: 1, invertY: false },
+    settings: { quality: 2, volume: 0.7, music: 0.7, sens: 1, invertY: false, dps: true },
   };
 }
 
@@ -168,7 +168,7 @@ export function parseSave(text: string | null): Save | null {
       up: Object.fromEntries(UPGRADES.map(u => [u.id, int(r.up?.[u.id], 0, 0, u.max)])) as Record<UpgradeId, number>, bestZone: int(r.bestZone, 0, 0, ZONES.length - 1), legend: int(r.legend, 0, 0, 500),
       won: r.won === true, seenIntro: r.seenIntro === true, queen: r.queen === true, ports, port: int(r.port, -1, -1, ports.length - 1), seen: typeof r.seen === 'string' ? r.seen : '', rate: num(r.rate, 0),
       stats: all(b.stats, r.stats) as Save['stats'],
-      settings: { quality: int(s?.quality, b.settings.quality, 0, 2), volume: num(s?.volume, b.settings.volume, 0, 1), music: num(s?.music, b.settings.music, 0, 1), sens: num(s?.sens, 1, 0.2, 2), invertY: s?.invertY === true },
+      settings: { quality: int(s?.quality, b.settings.quality, 0, 2), volume: num(s?.volume, b.settings.volume, 0, 1), music: num(s?.music, b.settings.music, 0, 1), sens: num(s?.sens, 1, 0.2, 2), invertY: s?.invertY === true, dps: s?.dps !== false },
     };
   } catch { return null; }
 }

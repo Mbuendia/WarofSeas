@@ -6,7 +6,7 @@
 
 Juego incremental de guerra naval en 3D para el navegador. Empiezas en el siglo XII con una barca de dos remos y, barco a barco, llegas a mandar un acorazado que no debería existir. El final está en la isla de los piratas.
 
-Se juega en el ordenador y en el móvil, en vertical. Es el prototipo de un juego que se hará después en Unity.
+Se juega en el ordenador y en el móvil, en horizontal. Es el prototipo de un juego que se hará después en Unity.
 
 ## Qué tiene
 
@@ -40,7 +40,9 @@ Se juega en el ordenador y en el móvil, en vertical. Es el prototipo de un jueg
 | Mantener el rumbo a toda vela | Q | RB |
 | Pausa | Esc | Menú |
 
-En el móvil se juega en vertical. El pulgar izquierdo rema y vira, arrastrar por el mar mueve la cámara, y a la derecha están disparar, afinar, boga y la definitiva (el escudo). Al tumbar el móvil, el juego se para y pide que lo gires.
+En el móvil se juega en horizontal. El pulgar izquierdo rema y vira, arrastrar por el mar mueve la cámara, y a la derecha están disparar, boga y la definitiva (el escudo). Con el móvil en vertical, el juego se para y pide que lo gires.
+
+El panel de daño por segundo se minimiza con el botón de su esquina, con G o desde la pausa.
 
 Hace falta un navegador con WebGL2. La partida se guarda sola en el navegador. En la pausa, «Guardar una copia» la descarga en un archivo y «Cargar una copia» la recupera, también en otro equipo.
 
@@ -54,7 +56,7 @@ npm run test     # economía, flotación, cámara y música
 npm run build    # genera dist/index.html, un solo archivo que se abre con doble clic
 ```
 
-Con `http://localhost:5199/?dev`, la tecla G da oro y `G.bot.on = true` en la consola activa un piloto automático que juega solo.
+Con `http://localhost:5199/?dev`, la tecla O da oro y `G.bot.on = true` en la consola activa un piloto automático que juega solo.
 
 | Carpeta | Contenido | Al pasar a Unity |
 |---|---|---|

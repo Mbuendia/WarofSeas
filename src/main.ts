@@ -13,9 +13,9 @@ async function main() {
   const g = new Game(document.getElementById('c') as HTMLCanvasElement), ui = new Ui(g), bar = carga.querySelector('b')!, txt = carga.querySelector('p')!; let i = 0; for (const s of g.boot()) { txt.textContent = s; bar.style.width = `${(++i / 6) * 100}%`; await paint(); await Promise.race([g.compiled, new Promise(o => setTimeout(o, 15000))]); } g.ready();
   const dbg = { g, ui, pause: false, run(n: number, dt = 1 / 60, each?: () => void) { for (let k = 0; k < n; k++) { each?.(); g.update(dt); ui.frame(dt); } g.render(); return g.r.info.render.triangles; } }; (window as unknown as { G: typeof dbg }).G = dbg;
   const size = () => { g.resize(); ui.hud.resize(); }; size(); addEventListener('resize', size); g.setMode('titulo');
-  // Para desarrollar: ?dev da oro con la tecla G, el piloto automático (G.bot) y capturas (shot).
+  // Para desarrollar: ?dev da oro con la tecla O, el piloto automático (G.bot) y capturas (shot).
   if (dev) { void import('./devtools').then(m => m.tools()); (dbg as unknown as { bot: Bot }).bot = new Bot(g); (window as unknown as { shot: (n: string) => Promise<string> }).shot = n => shot(g, n); }
-  if (dev) addEventListener('keydown', e => { if (e.code === 'KeyG') { g.save.gold = g.save.gold * 10 + 1000; ui.gold(true); if (g.mode === 'puerto') ui.drawDock(); } });
+  if (dev) addEventListener('keydown', e => { if (e.code === 'KeyO') { g.save.gold = g.save.gold * 10 + 1000; ui.gold(true); if (g.mode === 'puerto') ui.drawDock(); } });
   let last = performance.now(), slow = 0, warm = 0; g.r.setAnimationLoop(now => { const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)), raw = now - last; last = now; if (dbg.pause) return; g.fps += (1000 / Math.max(1, raw) - g.fps) * 0.05; g.frame(dt); ui.frame(dt);
     // Si el equipo no llega, baja un punto los gráficos él solo.
     warm += dt; if (warm > 8 && document.visibilityState === 'visible' && raw < 250) { slow = raw > 27 ? slow + dt : Math.max(0, slow - dt * 2); if (slow > 5 && g.save.settings.quality > 0) { slow = 0; warm = 0; g.save.settings.quality--; g.applySettings(); ui.toast('He bajado los gráficos para que vaya fluido'); } } });
