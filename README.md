@@ -6,7 +6,7 @@
 
 Juego incremental de guerra naval en 3D para el navegador. Empiezas en el siglo XII con una barca de dos remos y, barco a barco, llegas a mandar un acorazado que no debería existir. El final está en la isla de los piratas.
 
-Es el prototipo de un juego para móvil que se hará después en Unity.
+Se juega en el ordenador y en el móvil, en vertical. Es el prototipo de un juego que se hará después en Unity.
 
 ## Qué tiene
 
@@ -16,6 +16,7 @@ Es el prototipo de un juego para móvil que se hará después en Unity.
 - **Puertos propios.** Fundas hasta cuatro en las islas que descubres. Cada oficio (dique seco, polvorín, lonja, escuela de pilotos) da mejoras que no hay en casa.
 - **Carta de marear** que se dibuja con lo que vas descubriendo.
 - **Cuaderno del artillero**, una mejora que enseña el daño por segundo en directo y el del viaje entero.
+- **Música propia** de taberna y de alta mar, que cambia en combate. Se sintetiza en el navegador: no descarga nada.
 - **Galería** para ver todos los barcos: con cualquier bandera, navegando, disparando o hundiéndose.
 
 | | |
@@ -39,7 +40,9 @@ Es el prototipo de un juego para móvil que se hará después en Unity.
 | Mantener el rumbo a toda vela | Q | RB |
 | Pausa | Esc | Menú |
 
-Hace falta un navegador con WebGL2. La partida se guarda sola en el navegador.
+En el móvil se juega en vertical. El pulgar izquierdo rema y vira, arrastrar por el mar mueve la cámara, y a la derecha están disparar, afinar, boga y la definitiva (el escudo). Al tumbar el móvil, el juego se para y pide que lo gires.
+
+Hace falta un navegador con WebGL2. La partida se guarda sola en el navegador. En la pausa, «Guardar una copia» la descarga en un archivo y «Cargar una copia» la recupera, también en otro equipo.
 
 ## Desarrollo
 
@@ -47,7 +50,7 @@ Hace falta un navegador con WebGL2. La partida se guarda sola en el navegador.
 npm install
 npm run dev      # http://127.0.0.1:5199
 npm run check    # tipos
-npm run test     # economía y flotación
+npm run test     # economía, flotación, cámara y música
 npm run build    # genera dist/index.html, un solo archivo que se abre con doble clic
 ```
 

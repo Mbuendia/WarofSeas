@@ -31,6 +31,6 @@ export class Gallery {
     n.update(dt, this.g.env, (s, a) => this.g.shoot(n, s, a, false));
   }
   hammer = 0;
-  cam(P0: THREE.Vector3, T0: THREE.Vector3) { const d = dims(this.spec.cls), n = this.v, c = n ? (n.halves[0]?.body.pos ?? n.pos) : v.set(AT.x, 0, AT.z), H = Math.max(d.F + 1.6, ...d.masts.map(m => m.h)), k = (Math.max(d.L * 1.14 * Math.max(1, 1.7 / this.g.cam.aspect), H * (this.spec.cls === 1 ? 2.4 : 1.95)) + 3.5) * this.zoom, s = Math.cos(this.pitch), ty = lerpY(d.F * 0.4, H * 0.34, smooth(3, 12, H)); T0.set(c.x, ty, c.z); P0.set(c.x + Math.sin(this.yaw) * s * k, ty + Math.sin(this.pitch) * k + 0.6, c.z + Math.cos(this.yaw) * s * k); P0.y = Math.max(P0.y, waterH(P0.x, P0.z, 0) + 0.8); }
+  cam(P0: THREE.Vector3, T0: THREE.Vector3) { const d = dims(this.spec.cls), n = this.v, c = n ? (n.halves[0]?.body.pos ?? n.pos) : v.set(AT.x, 0, AT.z), H = Math.max(d.F + 1.6, ...d.masts.map(m => m.h)), a = this.g.cam.aspect, k = (Math.max(d.L * 1.14 * Math.max(1, (1.7 / a) * (a < 1 ? 0.62 : 1)), H * (this.spec.cls === 1 ? 2.4 : 1.95)) + 3.5) * this.zoom, s = Math.cos(this.pitch), ty = lerpY(d.F * 0.4, H * 0.34, smooth(3, 12, H)); T0.set(c.x, ty, c.z); P0.set(c.x + Math.sin(this.yaw) * s * k, ty + Math.sin(this.pitch) * k + 0.6, c.z + Math.cos(this.yaw) * s * k); P0.y = Math.max(P0.y, waterH(P0.x, P0.z, 0) + 0.8); }
 }
 const lerpY = (a: number, b: number, t: number) => a + (b - a) * t;

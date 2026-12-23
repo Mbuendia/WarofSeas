@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BOSS, LAST, PLAYABLE, PORTS, SHIPS, UPGRADES, WEAPONS, ZONES } from '../src/core/config';
-import { buyPort, buyShip, buyUpgrade, buyWeapon, fmt, levelCap, migrate, newSave, portCost, prestige, shipBlock, shipCost, stats, upgradeBlock, upgradeCost, weaponBlock, weaponCost, type Save } from '../src/core/state';
+import { buyPort, buyShip, buyUpgrade, buyWeapon, fmt, levelCap, migrate, newSave, parseSave, portCost, prestige, shipBlock, shipCost, stats, upgradeBlock, upgradeCost, weaponBlock, weaponCost, type Save } from '../src/core/state';
 
 /** Jugador simulado: gana oro según su daño real y compra lo más barato que le ayuda. */
 export function simulate(faction: Save['faction'], ports = true) {
@@ -84,5 +84,15 @@ describe('economía', () => {
   });
   it('formatea cantidades en español', () => {
     expect(fmt(950)).toBe('950'); expect(fmt(12500)).toBe('12,5 mil'); expect(fmt(3.2e6)).toBe('3,2 M');
+    expect(fmt(999960)).toBe('1,0 M'); expect(fmt(99960)).toBe('100 mil'); expect(fmt(9.9996e11)).toBe('1,0 B');
+  });
+  it('una copia de la partida se recupera igual', () => {
+    const s = newSave(); s.faction = 'genova'; s.gold = 1234.5; s.ship = 6; s.weapon = 7; s.up.casco = 9; s.bestZone = 5; s.queen = true; s.settings.music = 0.3; s.ports = [{ k: 'lonja', x: 900, z: 40, yaw: 1 }]; s.port = 0;
+    expect(parseSave(JSON.stringify(s))).toEqual(s);
+  });
+  it('una copia rota o manipulada no estropea la partida', () => {
+    for (const x of ['', 'hola', '{}', '[]', '{"v":9}', null]) expect(parseSave(x)).toBe(null);
+    const s = parseSave('{"v":2,"faction":"marcianos","ship":99,"weapon":-4,"gold":"mucho","up":{"casco":1e9},"ports":[{"k":"casino"}],"port":3,"settings":{"quality":7}}')!;
+    expect(s.faction).toBe(null); expect(s.ship).toBe(LAST); expect(s.weapon).toBe(0); expect(s.gold).toBe(0); expect(s.up.casco).toBe(52); expect(s.ports).toEqual([]); expect(s.port).toBe(-1); expect(s.settings.quality).toBe(2);
   });
 });
