@@ -1,0 +1,25 @@
+import './ui/style.css';
+import { Game } from './game/game';
+import { Ui } from './ui/ui';
+import { Bot, coldShaders, shot } from './dev';
+
+const dev = new URLSearchParams(location.search).has('dev');
+if (dev && location.search.includes('frio')) coldShaders();
+const carga = document.createElement('div'); carga.id = 'carga'; carga.innerHTML = '<h1>Mareas de Hierro</h1><i><b></b></i><p>Llenando el mar</p>'; document.body.append(carga);
+const paint = () => new Promise<void>(ok => { const id = setTimeout(ok, 120); requestAnimationFrame(() => { clearTimeout(id); setTimeout(ok, 0); }); });
+async function main() {
+  await paint(); await Promise.race([document.fonts.load("600 40px 'Grenze Gotisch Variable'"), new Promise(o => setTimeout(o, 1500))]);
+  if (!document.createElement('canvas').getContext('webgl2')) { carga.querySelector('p')!.textContent = 'Este navegador no tiene WebGL2. Prueba con Chrome, Edge o Firefox al día.'; return; }
+  const g = new Game(document.getElementById('c') as HTMLCanvasElement), ui = new Ui(g), bar = carga.querySelector('b')!, txt = carga.querySelector('p')!; let i = 0; for (const s of g.boot()) { txt.textContent = s; bar.style.width = `${(++i / 6) * 100}%`; await paint(); await Promise.race([g.compiled, new Promise(o => setTimeout(o, 15000))]); } g.ready();
+  const dbg = { g, ui, pause: false, run(n: number, dt = 1 / 60, each?: () => void) { for (let k = 0; k < n; k++) { each?.(); g.update(dt); ui.frame(dt); } g.render(); return g.r.info.render.triangles; } }; (window as unknown as { G: typeof dbg }).G = dbg;
+  const size = () => { g.resize(); ui.hud.resize(); }; size(); addEventListener('resize', size); g.setMode('titulo');
+  // Para desarrollar: ?dev da oro con la tecla G, el piloto automático (G.bot) y capturas (shot).
+  if (dev) { void import('./devtools').then(m => m.tools()); (dbg as unknown as { bot: Bot }).bot = new Bot(g); (window as unknown as { shot: (n: string) => Promise<string> }).shot = n => shot(g, n); }
+  if (dev) addEventListener('keydown', e => { if (e.code === 'KeyG') { g.save.gold = g.save.gold * 10 + 1000; ui.gold(true); if (g.mode === 'puerto') ui.drawDock(); } });
+  let last = performance.now(), slow = 0, warm = 0; g.r.setAnimationLoop(now => { const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)), raw = now - last; last = now; if (dbg.pause) return; g.fps += (1000 / Math.max(1, raw) - g.fps) * 0.05; g.frame(dt); ui.frame(dt);
+    // Si el equipo no llega, baja un punto los gráficos él solo.
+    warm += dt; if (warm > 8 && document.visibilityState === 'visible' && raw < 250) { slow = raw > 27 ? slow + dt : Math.max(0, slow - dt * 2); if (slow > 5 && g.save.settings.quality > 0) { slow = 0; warm = 0; g.save.settings.quality--; g.applySettings(); ui.toast('He bajado los gráficos para que vaya fluido'); } } });
+  performance.mark('listo'); setTimeout(() => carga.classList.add('fin'), 150);
+}
+const errs: string[] = []; if (dev) { (window as unknown as { errs: string[] }).errs = errs; const o = console.error; console.error = (...a) => { errs.push(a.map(String).join(' ').slice(0, 900)); o(...a); }; addEventListener('error', e => errs.push(e.message)); addEventListener('unhandledrejection', e => errs.push(String(e.reason))); }
+void main();
