@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { FACTIONS, WEAPONS, type FactionId } from '../core/config';
+import { FACTIONS, LAST, SHIPS, WEAPONS, type FactionId } from '../core/config';
 import { MAXG } from '../render/mats';
 import { clamp, lerp, smooth } from '../render/shared';
 import { BLANCO, GRIS, NEGRO, ROJO, modern, screws, type Turret } from './steel';
+import { rare, relic } from './raros';
 import { C, PB, TR, add, cr, mix3, nz, sailor, sub, type Mat, type V3 } from './pieces';
 
 export interface Spec { cls: number; faction: FactionId; weapon: number; guns: number; age: number; armor: number; ram: number; sails: number; crewless?: boolean }
@@ -15,6 +16,8 @@ export interface Def {
   tone?: string; /** Sin castillos altos. */ low?: boolean;
   /** Alto (sobre la cubierta) y media eslora de lo que sobresale del casco y se puede tocar. */
   top?: [number, number];
+  /** Bocas de los lanzadores fijos de misiles o torpedos. */
+  own?: V3[];
 }
 // sails: [y de la verga, ancho arriba, ancho abajo, alto]
 const DEFS: Def[] = [
@@ -38,8 +41,8 @@ const DEFS: Def[] = [
   { k: 5, L: 40, B: 9.2, D: 3.2, F: 3.3, bs: 2.2, ss: 2.4, pb: 2.6, tr: 0.55, full: 0.48, rb: 4.6, rs: 1.6, tum: 0.06, strakes: 16, clinker: false, plank: 3.6, bul: 1.1, deck: true, low: true, tone: '#3b2620', masts: [{ z: 9.5, h: 31, r: 0.38, sails: [[15, 15.5, 16.5, 10], [23.5, 12, 15, 8], [29.6, 8.4, 11.5, 5.4]] }, { z: -6.5, h: 34, r: 0.42, sails: [[16, 16.5, 17.5, 10.6], [25.4, 13, 16, 9], [32.4, 9, 12.4, 6]] }], oars: 0, decks: 2 },
   { k: 7, L: 66, B: 16, D: 5.4, F: 7.6, bs: 3.4, ss: 7.6, pb: 3.1, tr: 0.62, full: 0.44, rb: 6.6, rs: 2.2, tum: 0.24, strakes: 25, clinker: false, plank: 4.6, bul: 1.2, deck: true, tone: '#33453f', masts: [{ z: 20, h: 42, r: 0.54, sails: [[23, 18, 19, 12.4], [34.5, 13.4, 17, 10.6]] }, { z: 2.5, h: 50, r: 0.66, sails: [[26, 22, 23, 15], [39.5, 16.4, 21, 12.6], [48, 10.6, 15.4, 7.8]] }, { z: -14, h: 40, r: 0.46, lat: true, sails: [[22, 18, 0, 11]] }], oars: 0, decks: 4 },
   { k: 12, L: 56, B: 13.4, D: 3.2, F: 0.95, bs: 0.35, ss: 0.2, pb: 2.6, tr: 0, full: 0.3, rb: 1.2, rs: 1.2, tum: 0, strakes: 10, clinker: false, plank: 5.5, bul: 0.1, deck: true, tone: '#4a4f52', top: [4.4, 15], masts: [{ z: -5.5, h: 11, r: 0.2, sails: [] }], oars: 0, decks: 1 },
-  { k: 13, L: 104, B: 14.6, D: 5.4, F: 5.8, bs: 4.2, ss: 0.4, pb: 2.2, tr: 0.55, full: 0.36, rb: 9, rs: 1.5, tum: 0, strakes: 18, clinker: false, plank: 6.5, bul: 0.12, deck: true, tone: '#9aa3a8', top: [15, 24], masts: [{ z: 9, h: 33, r: 0.5, sails: [] }, { z: -17, h: 27, r: 0.42, sails: [] }], oars: 0, decks: 2 },
-  { k: 14, L: 62, B: 7.6, D: 4.2, F: 1.5, bs: 0.5, ss: 0.1, pb: 2.7, tr: 0, full: 0.9, rb: 2.4, rs: 0.6, tum: 0.42, strakes: 14, clinker: false, plank: 5, bul: 0.05, deck: true, tone: '#3c474c', top: [6.6, 6], masts: [], oars: 0, decks: 1 },
+  { k: 13, L: 104, B: 14.6, D: 5.4, F: 5.8, bs: 4.2, ss: 0.4, pb: 2.2, tr: 0.55, full: 0.36, rb: 9, rs: 1.5, tum: 0, strakes: 18, clinker: false, plank: 6.5, bul: 0.12, deck: true, tone: '#9aa3a8', top: [15, 24], own: [0, 1, 2, 3, 4, 5, 6, 7].map(i => [(i % 2 ? 1 : -1) * 1.15, 6.6, 27.4 - (i >> 1) * 1.9] as V3), masts: [{ z: 9, h: 33, r: 0.5, sails: [] }, { z: -17, h: 27, r: 0.42, sails: [] }], oars: 0, decks: 2 },
+  { k: 14, L: 62, B: 7.6, D: 4.2, F: 1.5, bs: 0.5, ss: 0.1, pb: 2.7, tr: 0, full: 0.9, rb: 2.4, rs: 0.6, tum: 0.42, strakes: 14, clinker: false, plank: 5, bul: 0.05, deck: true, tone: '#3c474c', top: [6.6, 6], own: [[-1.1, -1.1, 29], [1.1, -1.1, 29], [-1.1, -2.5, 28.6], [1.1, -2.5, 28.6]], masts: [], oars: 0, decks: 1 },
 ];
 export const dims = (cls: number) => DEFS[cls];
 
@@ -204,12 +207,14 @@ export function build(spec: Spec): Built {
   if (cls === 2 || cls === 4) for (let i = 0; i < (cls === 2 ? 9 : 0); i++) for (const s of sides) { const z = lerp(-6.2, 6.0, i / 8) * (d.L / 20), t = h.tz(z), p = h.p(t, 0.97, th * 2 + 0.05); b.piece('escudo', 0.94 + i * 0.002, i % 2 ? { c: F.sail } : { c: F.accent }, () => b.at(TR(p[0] * s, p[1] + 0.02, p[2], 0, 1, 0, -s * Math.PI / 2 + s * 0.12), () => { b.lathe([0, 0, 0], [[0, 0.07], [0.2, 0.06], [0.42, 0.02], [0.43, 0], [0.0, -0.01]], 16); b.use(C.hierro); b.lathe([0, 0.05, 0], [[0, 0.09], [0.07, 0.07], [0.1, 0]], 10); b.lathe([0, 0, 0], [[0.405, 0.03], [0.44, 0.02], [0.44, -0.01]], 16); })); }
   // --- armas: una pieza por hueco, a cada banda
   const nG = Math.min(spec.guns, MAXG / 2 - 1);
-  if (cls >= 8) modern({ b, d, h, k: cls, spec, th, dk, zs, zb, stacks, turrets, slots, lamps, wood, dark, trim });
+  if (cls >= 12) rare({ b, d, h, k: cls, spec, th, dk, zs, zb, stacks, turrets, slots, lamps, wood, dark, trim });
+  else if (cls >= 8) modern({ b, d, h, k: cls, spec, th, dk, zs, zb, stacks, turrets, slots, lamps, wood, dark, trim });
   if (spec.weapon > 0) for (let i = steel ? turrets.reduce((n, _, q) => n + (cls === 11 ? 3 : 2) + q * 0, 0) : 0; i < nG; i++) for (const s of sides) { const idx = i * 2 + (s > 0 ? 0 : 1), g = gunSlot(d, h, cls, i, dk, s); slots.push({ side: s, p: g.muzzle, i: idx }); gun(b, spec, d, g, s, i, idx, F.accent, th); }
   if (cls === 0 && spec.weapon > 0 && !spec.crewless) { slots.length = 0; for (const s of sides) slots.push({ side: s, p: [s * 0.3, 1.1, -1.55], i: 0 }); }
+  if (spec.cls > LAST) relic({ b, d, h, k: cls, spec, th, dk, zs, zb, stacks, turrets, slots, lamps, wood, dark, trim }, SHIPS[spec.cls].id);
   // --- tripulación y faroles
   if (!spec.crewless && cls >= 1 && !steel) { const nC = kn ? 3 : [0, 1, 2, 5, 6, 10, 14, 20, 16, 16][ix]; for (let i = 0; i < nC; i++) { const z = lerp(-0.3, 0.3, (i + 0.5) / nC) * d.L * 0.9 + (b.r() - 0.5), x = (i % 2 ? 1 : -1) * d.B * (cls < 3 ? 0.1 : 0.16 + b.r() * 0.08); sailor(b, 'marinero', 0.975 + i * 0.001, [x, dk(z) + 0.03, z], b.r() * 6.28, 'pie', { helmet: cls > 2 && i % 3 === 0 }); } const z = cls >= 5 ? zs + 3 : zs + (cls === 1 ? 1.5 : 2.4), y = cls >= 5 || cls === 3 ? poop : dk(z); sailor(b, 'timonel', 0.99, [cls === 2 ? -0.6 : 0, y + 0.03, z], 0, 'timonel', { tunic: F.accent, helmet: cls > 1 }); if (cls >= 5) b.piece('rueda', 0.92, dark, () => { const c: V3 = [0, y + 1.05, z + 0.55]; for (let k = 0; k < 8; k++) { const a = (k / 8) * 6.283; b.beam(c, [Math.sin(a) * 0.72, c[1] + Math.cos(a) * 0.72, c[2]], 0.05, 0.05, [0, 0, 1]); } b.tube(curve(20, t => [Math.sin(t * 6.283) * 0.52, c[1] + Math.cos(t * 6.283) * 0.52, c[2]]), 0.045, 6, false); b.beam([0, y, z + 0.8], [0, y + 1.1, z + 0.8], 0.3, 0.2, [0, 0, 1]); }); }
-  if (cls >= 2) { const P: V3[] = cls >= 9 ? [[0, dk(zs + 2) + (steel ? 2.2 : 3.4), zs + 0.9]] : cls >= 5 ? [[0, poop + 1.9, zs - 0.3], [-d.B * 0.24, poop + 1.6, zs - 0.15], [d.B * 0.24, poop + 1.6, zs - 0.15]] : [[0.0, (cls === 3 ? poop + 1.7 : dk(zs + 1.4) + (cls === 4 ? 3.2 : 1.9)), zs + 0.9]]; P.forEach(p => { lamps.push(p); b.piece('farol', 0.95, cls > 4 ? trim : C.hierro, () => { const k = 0.75 + Math.min(7, cls) * 0.09; b.beam([p[0], p[1] - (cls >= 9 ? 2.3 : 1.0), p[2] + 0.2], [p[0], p[1] - 0.2 * k, p[2]], 0.05, 0.05, [0, 0, 1]); b.lathe(p, [[0.02, 0.42 * k], [0.16 * k, 0.3 * k], [0.19 * k, 0.24 * k], [0.14 * k, 0.24 * k]], 8); b.lathe(p, [[0.12 * k, -0.2 * k], [0.15 * k, -0.17 * k], [0.13 * k, -0.13 * k]], 8); for (let q = 0; q < 6; q++) { const a = (q / 6) * 6.283; b.beam([p[0] + Math.sin(a) * 0.13 * k, p[1] - 0.15 * k, p[2] + Math.cos(a) * 0.13 * k], [p[0] + Math.sin(a) * 0.16 * k, p[1] + 0.25 * k, p[2] + Math.cos(a) * 0.16 * k], 0.02, 0.02, [0, 0, 1]); } b.use(C.luz); b.ball(p, [0.08 * k, 0.13 * k, 0.08 * k], 8); }); }); }
+  if (cls >= 2 && cls < 14) { const P: V3[] = cls >= 9 ? [[0, dk(zs + 2) + (steel ? 2.2 : 3.4), zs + 0.9]] : cls >= 5 ? [[0, poop + 1.9, zs - 0.3], [-d.B * 0.24, poop + 1.6, zs - 0.15], [d.B * 0.24, poop + 1.6, zs - 0.15]] : [[0.0, (cls === 3 ? poop + 1.7 : dk(zs + 1.4) + (cls === 4 ? 3.2 : 1.9)), zs + 0.9]]; P.forEach(p => { lamps.push(p); b.piece('farol', 0.95, cls > 4 ? trim : C.hierro, () => { const k = 0.75 + Math.min(7, cls) * 0.09; b.beam([p[0], p[1] - (cls >= 9 ? 2.3 : 1.0), p[2] + 0.2], [p[0], p[1] - 0.2 * k, p[2]], 0.05, 0.05, [0, 0, 1]); b.lathe(p, [[0.02, 0.42 * k], [0.16 * k, 0.3 * k], [0.19 * k, 0.24 * k], [0.14 * k, 0.24 * k]], 8); b.lathe(p, [[0.12 * k, -0.2 * k], [0.15 * k, -0.17 * k], [0.13 * k, -0.13 * k]], 8); for (let q = 0; q < 6; q++) { const a = (q / 6) * 6.283; b.beam([p[0] + Math.sin(a) * 0.13 * k, p[1] - 0.15 * k, p[2] + Math.cos(a) * 0.13 * k], [p[0] + Math.sin(a) * 0.16 * k, p[1] + 0.25 * k, p[2] + Math.cos(a) * 0.16 * k], 0.02, 0.02, [0, 0, 1]); } b.use(C.luz); b.ball(p, [0.08 * k, 0.13 * k, 0.08 * k], 8); }); }); }
   // --- tapa invisible: impide que el mar se dibuje dentro del casco
   const lp: number[] = [], li: number[] = [], LN = 32; for (let i = 0; i <= LN; i++) { const p = h.p(i / LN, 0.985); lp.push(-p[0], p[1] - 0.02, p[2], p[0], p[1] - 0.02, p[2]); if (i < LN) { const a = i * 2; li.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
   const lid = new THREE.BufferGeometry(); lid.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); lid.setIndex(li);
