@@ -6,7 +6,7 @@ import { Body } from './body';
 import { build, type Built, type Slot, type Spec } from './build';
 
 const cache = new Map<string, Built>();
-export const specKey = (s: Spec) => JSON.stringify({ cls: s.cls, faction: s.faction, weapon: s.weapon, guns: s.guns, age: s.age, armor: s.armor, ram: s.ram, sails: s.sails, crewless: !!s.crewless });
+export const specKey = (s: Spec) => JSON.stringify({ cls: s.cls, faction: s.faction, weapon: s.weapon, guns: s.guns, age: s.age, armor: s.armor, ram: s.ram, sails: s.sails, crewless: !!s.crewless, rig: s.rig });
 export const hasBuilt = (k: string) => cache.has(k);
 export function putBuilt(k: string, b: Built) { cache.set(k, b); if (cache.size > 36) { const f = cache.keys().next().value!; const o = cache.get(f)!; cache.delete(f); if (!o.uses) { o.geo.dispose(); o.sails.dispose(); o.lid.dispose(); } } }
 export function getBuilt(s: Spec): Built { const k = specKey(s); let b = cache.get(k); if (b) { cache.delete(k); cache.set(k, b); } else { b = build(s); putBuilt(k, b); } return b; }
@@ -16,7 +16,7 @@ const v = new THREE.Vector3(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(
 interface MastState { hp: number; broken: boolean; ang: number; vel: number; ax: number; az: number; gone: boolean; t: number }
 /** Barco visible: malla de piezas, velas, tapa contra el agua y estado de los daños. */
 export class ShipView {
-  root = new THREE.Group(); u: ShipUniforms; b: Built; hull: THREE.Mesh; sails: THREE.Mesh; lid: THREE.Mesh; masts: MastState[] = []; lights: THREE.PointLight[] = []; furl = 0; rowPhase = Math.random() * 6; own: THREE.BufferGeometry | null = null; scale = 1; /** Rumbo al que apuntan las torres, relativo a la proa; null = en reposo. */ aimYaw: number | null = null; drive = 0;
+  root = new THREE.Group(); u: ShipUniforms; b: Built; hull: THREE.Mesh; sails: THREE.Mesh; lid: THREE.Mesh; masts: MastState[] = []; lights: THREE.PointLight[] = []; furl = 0; rowPhase = Math.random() * 6; own: THREE.BufferGeometry | null = null; scale = 1; /** Rumbo al que apuntan las torres, relativo a la proa; null = en reposo. */ aimYaw: number | null = null; /** Cuánto debe girar cada pieza sobre su sitio para apuntar. */ swing: number[] = []; drive = 0;
   constructor(public spec: Spec, share?: ShipView) {
     this.u = shipUniforms(spec.age); this.b = share?.b ?? getBuilt(spec); const sm = sailMaterial(this.u, spec.faction);
     this.hull = new THREE.Mesh(this.b.geo, pieceMaterial(this.u)); this.hull.customDepthMaterial = pieceDepth(this.u); this.sails = new THREE.Mesh(this.b.sails, sm.mat); this.sails.customDepthMaterial = sm.depth;
@@ -45,7 +45,7 @@ export class ShipView {
     const u = this.u; this.furl = damp(this.furl, o.furl, 1.4, dt); u.uFurl.value = 0.06 + 0.94 * this.furl; u.uFill.value = damp(u.uFill.value, 0.35 + 0.65 * o.furl, 1.2, dt); u.uGust.value = o.gust; u.uSteer.value = damp(u.uSteer.value, -o.steer, 5, dt);
     const am = clamp(Math.abs(o.row)); this.rowPhase += dt * (2.2 + am * 2.3) * (o.row < 0 ? -1 : 1) * (am > 0.02 || Math.abs(o.turn) > 0.05 ? 1 : 0); u.uRowT.value = this.rowPhase; const L = clamp(am - o.turn * 0.55 + (am < 0.05 ? 0 : 0), 0, 1), R = clamp(am + o.turn * 0.55, 0, 1); u.uRowA.value.set(damp(u.uRowA.value.x, L, 4, dt), damp(u.uRowA.value.y, R, 4, dt));
     u.uRot.value += this.drive * dt; this.b.turrets.forEach((t, i) => { const rel = this.aimYaw === null ? 0 : clamp(wrapPi(this.aimYaw - t.rest), -2.45, 2.45), a = wrapPi(u.uTur.value[i] - t.rest); u.uTur.value[i] = t.rest + a + clamp(rel - a, -1.5 * dt, 1.5 * dt); });
-    const g = u.uGun.value; for (let i = 0; i < g.length; i++) if (g[i] > 0) g[i] = Math.max(0, g[i] - dt * (g[i] > 0.8 ? 1.1 : 0.55));
+    const g = u.uGun.value; for (let i = 0; i < g.length; i += 2) { g[i + 1] = damp(g[i + 1], this.swing[i / 2] ?? 0, 7, dt); if (g[i] > 0) g[i] = Math.max(0, g[i] - dt * (g[i] > 0.8 ? 1.1 : 0.55)); }
     this.masts.forEach((m, i) => { if (!m.broken || m.gone) return; m.t += dt; const B = this.b.masts[i]; m.vel += Math.sin(m.ang + 0.06) * 1.5 * dt; m.ang += m.vel * dt; if (m.ang > 1.75) { m.vel *= 0.86; } const sink = Math.max(0, m.t - 5) * 1.3; ax.set(m.ax, 0, m.az).normalize(); q1.setFromAxisAngle(ax, m.ang); m1.makeTranslation(-ax.z * 0 + (m.az < 0 ? 1 : -1) * sink * 0.25, B.y + 1.1 - sink, B.z).multiply(m2.makeRotationFromQuaternion(q1)).multiply(new THREE.Matrix4().makeTranslation(0, -B.y - 1.1, -B.z)); u.uMast.value[i].copy(m1); if (o.onMast && m.ang > 1.4 && m.ang - m.vel * dt <= 1.4) o.onMast(i, v.set(0, B.h * 0.8, B.z).applyMatrix4(m1)); if (m.t > 11) { m.gone = true; u.uMast.value[i].makeScale(0, 0, 0).setPosition(0, -500, 0); } });
   }
   /** Ajusta la palada a la altura del agua de cada banda, para que la pala entre hasta el cuello y vuelva limpia. */
@@ -59,7 +59,7 @@ export class ShipView {
   sync(b: Body) { this.root.quaternion.copy(b.q); this.root.position.copy(v.copy(b.com).multiplyScalar(-1).applyQuaternion(b.q).add(b.pos)); this.root.scale.setScalar(this.scale); this.root.updateMatrixWorld(); }
   private ownS: THREE.BufferGeometry | null = null;
   /** Boca de la pieza en coordenadas del barco, con la torre donde esté. */
-  muzzle(s: Slot): [number, number, number] { if (s.t === undefined || !s.o) return s.p; const t = this.b.turrets[s.t], a = this.u.uTur.value[s.t], c = Math.cos(a), n = Math.sin(a); return [t.x + c * s.o[0] + n * s.o[2], t.y + s.o[1], t.z - n * s.o[0] + c * s.o[2]]; }
+  muzzle(s: Slot): [number, number, number] { if (!s.o) return s.p; if (s.t === undefined) { const a = this.u.uGun.value[s.i * 2 + 1], c = Math.cos(a) - 1, n = Math.sin(a); return [s.p[0] + c * s.o[0] + n * s.o[2], s.p[1], s.p[2] - n * s.o[0] + c * s.o[2]]; } const t = this.b.turrets[s.t], a = this.u.uTur.value[s.t], c = Math.cos(a), n = Math.sin(a); return [t.x + c * s.o[0] + n * s.o[2], t.y + s.o[1], t.z - n * s.o[0] + c * s.o[2]]; }
   dispose() { this.root.removeFromParent(); this.own?.dispose(); this.ownS?.dispose(); (this.hull.material as THREE.Material).dispose(); (this.sails.material as THREE.Material).dispose(); this.hull.customDepthMaterial?.dispose(); this.sails.customDepthMaterial?.dispose(); }
 }
 

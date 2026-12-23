@@ -13,7 +13,7 @@ export interface Env { fx: Fx; debris: Debris; water: Water; sound: (k: string, 
 interface Half { view: ShipView; body: Body }
 /** Un barco en juego: cuerpo flotante, casco dañable, armas y hundimiento. */
 export class Vessel {
-  view: ShipView; body: Body; hp: number; hpMax: number; reloadT = [0, 0]; queue: { t: number; slot: Slot; aim: THREE.Vector3 }[] = []; burn = 0; burnDps = 0; burnAcc = 0; burnMine = false; sinkT = -1; halves: Half[] = []; dead = false; lastHit = -99; ramT = 0; sinceHit = 99; row = 0; furl = 0; steer = 0; boost = 1; splitZ = 0; fireAt: THREE.Vector3[] = [];
+  view: ShipView; body: Body; hp: number; hpMax: number; reloadT = [0, 0]; /** Lo que le falta a cada pieza para volver a disparar, y a qué ritmo se carga. */ gunT: number[] = []; gunRate: number[] = []; queue: { t: number; slot: Slot; aim: THREE.Vector3 }[] = []; burn = 0; burnDps = 0; burnAcc = 0; burnMine = false; sinkT = -1; halves: Half[] = []; dead = false; lastHit = -99; ramT = 0; sinceHit = 99; row = 0; furl = 0; steer = 0; boost = 1; splitZ = 0; fireAt: THREE.Vector3[] = [];
   // IA
   ai = { mode: 'ronda' as 'ronda' | 'combate' | 'huida', wander: R() * 6.28, t: 0, stun: 0, side: R() < 0.5 ? 1 : -1, seen: R(), /** Barco de la IA con el que pelea o del que huye; null = va contigo. */ foe: null as Vessel | null }; scale: number; smoke = 0;
   constructor(public spec: Spec, scene: THREE.Object3D, hp: number, public kind: EnemyKind | null) { this.view = new ShipView(spec); this.scale = kind?.scale ?? 1; this.view.scale = this.scale; this.body = new Body(this.view.b.hull); this.hp = this.hpMax = hp; scene.add(this.view.root); }
@@ -47,7 +47,7 @@ export class Vessel {
   }
   /** Avanza física, fuego, disparos pendientes y hundimiento. */
   update(dt: number, env: Env, onFire: (s: Slot, aim: THREE.Vector3) => void) {
-    this.sinceHit += dt; this.ramT -= dt; for (const i of [0, 1]) this.reloadT[i] = Math.max(0, this.reloadT[i] - dt);
+    this.sinceHit += dt; this.ramT -= dt; for (const i of [0, 1]) this.reloadT[i] = Math.max(0, this.reloadT[i] - dt); for (let i = 0; i < this.gunT.length; i++) if (this.gunT[i] > 0) this.gunT[i] = Math.max(0, this.gunT[i] - dt * (this.gunRate[i] ?? 1));
     if (this.sinkT >= 0) { this.sinkT += dt; const rate = this.spec.cls < 2 ? 0.22 : 0.13 - Math.min(9, this.spec.cls) * 0.004; const bodies: Half[] = this.halves.length ? this.halves : [{ view: this.view, body: this.body }]; let depth = 1e9;
       for (const h of bodies) { for (const p of h.body.pts) p.flood = Math.min(1, p.flood + dt * rate * (0.55 + 1.1 * Math.exp(-Math.abs(p.z - this.splitZ) / (this.d.L * 0.22)))); h.body.step(dt); h.view.update(dt, { row: 0, turn: 0, furl: h.view.furl, steer: 0, gust: 0.4 }); h.view.sync(h.body); const wy = waterH(h.body.pos.x, h.body.pos.z, 0); depth = Math.min(depth, wy - h.body.pos.y); if (h.body.pos.y > wy - this.d.F * 1.5 && R() < 0.7) { const q = this.world(v3.set((R() - 0.5) * this.d.B, 0, 0)).setY(wy); void q; v3.set((R() - 0.5) * this.B, 0, (R() - 0.5) * this.L * 0.4).applyQuaternion(h.body.q).add(h.body.pos); env.water.stamp(v3.x, v3.z, 0.5 + this.B * 0.16 * R(), 0.02 * (R() - 0.3), 0.16); if (R() < 0.35) env.fx.add(1, v3.clone().setY(wy + 0.2), 0, 1 + R(), 0, 1, 0.4, 1.4 + this.B * 0.1, 0.9, 0.95, 1, 0.4); } }
       if (depth > this.d.D + this.d.F * 2.2 + 6 || this.sinkT > 32) this.dispose(); return; }
@@ -66,6 +66,8 @@ export class Vessel {
     if (this.body.slam > 0.55 && R() < 0.5) { const q = this.world(v3.set(0, 0, this.d.L * 0.45)); for (let i = 0; i < 9; i++) env.fx.add(i % 2 ? 1 : 2, q.clone().setY(waterH(q.x, q.z, 0) + 0.4), (R() - 0.5) * 7, 3 + R() * 4, (R() - 0.5) * 7, 1.1, 0.4, 1.5 + this.B * 0.12, 0.92, 0.96, 1, 0.5); }
   }
   fireSide(side: number, aim: (s: Slot, i: number, n: number) => THREE.Vector3, reload: number) { const k = side > 0 ? 0 : 1; if (this.reloadT[k] > 0) return false; const S = this.view.b.slots.filter(s => s.side === side); if (!S.length) return false; const n = S.length; S.sort((a, b) => b.p[2] - a.p[2]).forEach((s, i) => this.queue.push({ t: (i / Math.max(1, n)) * Math.min(0.9, n * 0.055) + R() * 0.05, slot: s, aim: aim(s, i, n) })); this.reloadT[k] = reload; return true; }
+  /** Dispara estas piezas, cada una con su recarga, en ristra de proa a popa. `rate` es el ritmo al que se cargan: solas van más despacio. */
+  fireGuns(L: { s: Slot; aim: THREE.Vector3; reload: number }[], rate: number) { const n = L.length; L.sort((a, b) => b.s.p[2] - a.s.p[2]).forEach(({ s, aim, reload }, i) => { this.queue.push({ t: (i / Math.max(1, n)) * Math.min(0.9, n * 0.055) + R() * 0.05, slot: s, aim }); this.gunT[s.i] = reload; this.gunRate[s.i] = rate; }); }
   dispose() { this.dead = true; this.view.dispose(); this.halves.forEach(h => h.view.dispose()); }
 }
 /** Choque entre cascos: tres círculos por eslora, impulso y daño por embestida. */

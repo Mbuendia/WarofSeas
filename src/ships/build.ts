@@ -1,17 +1,20 @@
 import * as THREE from 'three';
-import { FACTIONS, LAST, SHIPS, WEAPONS, type FactionId } from '../core/config';
+import { FACTIONS, LAST, SHIPS, STEP, WEAPONS, pieceOf, type FactionId, type Piece, type PieceId } from '../core/config';
 import { MAXG } from '../render/mats';
 import { clamp, lerp, smooth } from '../render/shared';
 import { BLANCO, GRIS, NEGRO, ROJO, modern, screws, type Turret } from './steel';
 import { rare, relic } from './raros';
+import { arcOf, barrels, seat } from './rig';
 import { C, PB, TR, add, cr, mix3, nz, sailor, sub, type Mat, type V3 } from './pieces';
 
-export interface Spec { cls: number; faction: FactionId; weapon: number; guns: number; age: number; armor: number; ram: number; sails: number; crewless?: boolean }
+export interface Spec { cls: number; faction: FactionId; weapon: number; guns: number; age: number; armor: number; ram: number; sails: number; crewless?: boolean; /** Armas colocadas a mano. Los barcos de la IA no la llevan y las reparten por bandas. */ rig?: Piece[] }
 export interface Def {
   /** Familia constructiva: decide qué piezas lleva el barco. */
   k: number;
   L: number; B: number; D: number; F: number; bs: number; ss: number; pb: number; tr: number; full: number; rb: number; rs: number; tum: number; strakes: number; clinker: boolean; plank: number; bul: number; deck: boolean;
   masts: { z: number; h: number; r: number; lat?: boolean; rake?: number; sails: [number, number, number, number][] }[]; oars: number; decks: number;
+  /** Casco raro: solo admite armas en estos puntos. */
+  mounts?: { p: V3; yaw: number; arc: number }[];
   /** Color de la madera o de la chapa, si no es el de su familia. */
   tone?: string; /** Sin castillos altos. */ low?: boolean;
   /** Alto (sobre la cubierta) y media eslora de lo que sobresale del casco y se puede tocar. */
@@ -74,18 +77,28 @@ class SailBuf {
   }
   geometry() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(this.pos.length), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((this.pos.length / 3) * 2), 2)); g.setAttribute('aS', new THREE.Float32BufferAttribute(this.s, 4)); g.setAttribute('aT', new THREE.Float32BufferAttribute(this.t, 4)); g.setAttribute('aI', new THREE.Float32BufferAttribute(this.i, 4)); g.setIndex(this.idx); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6); return g; }
 }
-/** Boca de fuego. Las de torre llevan torre (t) y su posición respecto al eje (o). */
-export interface Slot { side: number; p: V3; i: number; t?: number; o?: V3 }
+/** Boca de fuego. Las de torre llevan torre (t) y su posición respecto al eje (o); las colocadas a mano, hacia dónde miran (yaw, 0 = proa), lo que cubren a cada lado (arc) y la boca respecto a su base (o). */
+export interface Slot { side: number; p: V3; i: number; t?: number; o?: V3; yaw?: number; arc?: number; kind?: PieceId }
 export interface Built {
   spec: Spec; hull: Hull; geo: THREE.BufferGeometry; sails: THREE.BufferGeometry; lid: THREE.BufferGeometry; tags: PB['tags']; slots: Slot[];
   masts: { z: number; y: number; h: number; r: number }[]; locks: V3[]; oarLen: number; oarIn: number; wheel: { x: number; z: number; r: number; w: number; n: number } | null; lamps: V3[]; topY: number; stacks: V3[]; turrets: Turret[]; uses?: number;
 }
 
+export interface Castle { z0: number; z1: number; up: number; tag: string; ord: number; gold: boolean; inset?: number }
+/** Castillos y toldillas de cada familia, de abajo arriba. */
+export function castles(d: Def, h: Hull): Castle[] {
+  const k = Math.floor(d.k), s = h.p(0, 1)[2], b = h.p(1, 1)[2], L: Castle[] = [], add = (z0: number, z1: number, up: number, tag: string, ord: number, gold: boolean, inset?: number) => L.push({ z0, z1, up, tag, ord, gold, inset });
+  if (k === 3) { add(s + 0.35, s + 5.6, 1.75, 'castillo popa', 0.625, false, -0.12); add(b - 5.8, b - 2.6, 1.6, 'castillo proa', 0.64, false, -0.25); }
+  if (k === 8 || k === 9) { add(s + 0.5, s + 12, 1.0, 'castillo popa', 0.625, true); add(b - 14, b - 6.5, 0.9, 'castillo proa', 0.65, true); }
+  if (d.low) add(s + 0.5, s + 9, 0.9, 'castillo popa', 0.625, true);
+  else if (k >= 5 && k < 8) { const a = k === 5 ? 9 : k === 6 ? 13 : 17; add(s + 0.5, s + a, k === 5 ? 1.5 : 1.1, 'castillo popa', 0.625, true); add(s + 0.5, s + a * 0.55, k === 5 ? 3.3 : 2.9, 'toldilla', 0.638, true); if (k === 7) add(s + 0.5, s + a * 0.3, 4.7, 'toldilla alta', 0.644, true); add(b - (k === 5 ? 10 : 12), b - (k === 5 ? 4.4 : 6), k === 5 ? 1.8 : 1.0, 'castillo proa', 0.65, true); }
+  return L;
+}
 export function build(spec: Spec): Built {
   const d = DEFS[spec.cls], h = new Hull(d), b = new PB(), sb = new SailBuf(), F = FACTIONS[spec.faction], cls = d.k, ix = Math.floor(cls), kn = cls === 2.5, steel = cls >= 10, big = cls >= 5, sides = [1, -1];
   const wood: Mat = { c: d.tone ?? ['#9a6d42', '#a2703f', '#7d5533', '#8a603a', '#7a5836', '#6e4a2c', '#6a4529', '#4a3324', '#2b2521', '#242120', '#8a9197', '#8a9197', '#4a4f52', '#9aa3a8', '#3c474c'][ix], ...(steel ? { l: GRIS.l, r: GRIS.r, m: GRIS.m } : {}) }, dark: Mat = steel ? NEGRO : C.robleOsc, paint: Mat = steel ? GRIS : { c: F.paint }, trim: Mat = cls >= 6 && spec.age < 0.6 ? C.oro : { c: F.accent }, th = [0.028, 0.035, 0.04, 0.07, 0.06, 0.1, 0.13, 0.16, 0.15, 0.17, 0.14, 0.16, 0.13, 0.13, 0.1][ix];
   const mir = (s: number, p: V3): V3 => [p[0] * s, p[1], p[2]], curve = (n: number, f: (t: number) => V3) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
-  const slots: Slot[] = [], stacks: V3[] = [], turrets: Turret[] = [], locks: V3[] = [], lamps: V3[] = [], mastsOut: Built['masts'] = [];
+  /** ¿Hay ahí un arma colocada a mano? */ const taken = (x: number, z: number) => !!spec.rig?.some(p => !p.d && Math.hypot(p.x - x, p.z - z) < 1.15), slots: Slot[] = [], stacks: V3[] = [], turrets: Turret[] = [], locks: V3[] = [], lamps: V3[] = [], mastsOut: Built['masts'] = [];
   // --- quilla, roda y codaste
   const kw = th * 3 + 0.05, kh = kw * 1.5, KN = 4;
   for (let i = 0; i < KN; i++) b.piece('quilla', 0.005 + i * 0.012, dark, () => b.sweep(curve(8, t => add(h.p((i + t) / KN, 0), [0, -kh * 0.3, 0])), () => [1, 0, 0], kw, kh));
@@ -129,7 +142,7 @@ export function build(spec: Spec): Built {
     deck(t => h.deckY(t), 0.015, 0.985, 0.565, 'cubierta', C.cubierta);
     if (cls >= 3 && !steel) { // escotillas, bitas, barriles, cabos
       const hz = [d.L * 0.13, -d.L * 0.12]; hz.forEach((z, i) => b.piece('escotilla', 0.63 + i * 0.01, dark, () => { const y = dk(z) + 0.03, w = d.B * 0.13; for (const s of sides) { b.beam([s * w, y + 0.1, z - 1.0], [s * w, y + 0.1, z + 1.0], 0.12, 0.24); b.beam([-w, y + 0.1, z + s * 1.0], [w, y + 0.1, z + s * 1.0], 0.12, 0.24); } b.use(C.roble); for (let k = -3; k <= 3; k++) { b.beam([k * w * 0.27, y + 0.17, z - 1], [k * w * 0.27, y + 0.17, z + 1], 0.06, 0.05); b.beam([-w, y + 0.19, z + k * 0.27], [w, y + 0.19, z + k * 0.27], 0.06, 0.04); } }));
-      for (let i = 0; i < Math.min(11, 4 + cls); i++) barrel(b, 'barril', 0.945 + i * 0.002, [(i % 2 ? 1 : -1) * d.B * (0.17 + b.r() * 0.05), 0, lerp(-0.22, 0.24, b.r()) * d.L], p => dk(p));
+      for (let i = 0; i < Math.min(11, 4 + cls); i++) { const x = (i % 2 ? 1 : -1) * d.B * (0.17 + b.r() * 0.05), z = lerp(-0.22, 0.24, b.r()) * d.L; if (!taken(x, z)) barrel(b, 'barril', 0.945 + i * 0.002, [x, 0, z], p => dk(p)); }
     }
   }
   // --- castillos
@@ -141,12 +154,7 @@ export function build(spec: Spec): Built {
     const P = (s: number, z: number): V3 => [s * X(z), y, z]; for (const s of sides) rail(P(s, z0), P(s, z1)); rail(P(-1, z0), P(1, z0)); rail(P(-1, z1), P(1, z1)); return y;
   };
   let poop = 0; const zs = h.p(0, 1)[2], zb = h.p(1, 1)[2];
-  if (cls === 3) { poop = castle(zs + 0.35, zs + 5.6, 1.75, 'castillo popa', 0.625, false, -0.12); castle(zb - 5.8, zb - 2.6, 1.6, 'castillo proa', 0.64, false, -0.25); }
-  if (cls === 8 || cls === 9) { poop = castle(zs + 0.5, zs + 12, 1.0, 'castillo popa', 0.625, true); castle(zb - 14, zb - 6.5, 0.9, 'castillo proa', 0.65, true); }
-  if (d.low) poop = castle(zs + 0.5, zs + 9, 0.9, 'castillo popa', 0.625, true);
-  else if (cls >= 5 && cls < 8) {
-    const a = cls === 5 ? 9 : cls === 6 ? 13 : 17; poop = castle(zs + 0.5, zs + a, cls === 5 ? 1.5 : 1.1, 'castillo popa', 0.625, true); poop = castle(zs + 0.5, zs + a * 0.55, cls === 5 ? 3.3 : 2.9, 'toldilla', 0.638, true); if (cls === 7) poop = castle(zs + 0.5, zs + a * 0.3, 4.7, 'toldilla alta', 0.644, true); castle(zb - (cls === 5 ? 10 : 12), zb - (cls === 5 ? 4.4 : 6), cls === 5 ? 1.8 : 1.0, 'castillo proa', 0.65, true);
-  }
+  for (const c of castles(d, h)) { const y = castle(c.z0, c.z1, c.up, c.tag, c.ord, c.gold, c.inset); if (c.tag !== 'castillo proa') poop = y; }
   if (cls >= 5 && cls <= 8) { // galería de popa con ventanas encendidas
     const R = cls === 8 ? 1 : cls - 4; for (let r = 0; r < R; r++) b.piece('galeria', 0.66 + r * 0.006, trim, () => { const s = 0.94 - r * 0.13, p = h.p(0, s), w = p[0] * 0.86, y = p[1] - 0.75, z = p[2] - th * 1.4 - 0.08, n = 3 + cls - 4; b.beam([-w - 0.2, y - 0.55, z - 0.12], [w + 0.2, y - 0.55, z - 0.12], 0.3, 0.12, [0, 1, 0]); b.beam([-w - 0.2, y + 0.55, z - 0.05], [w + 0.2, y + 0.55, z - 0.05], 0.18, 0.12, [0, 1, 0]); for (let i = 0; i < n; i++) { const x = lerp(-w, w, (i + 0.5) / n), ww = (w / n) * 0.72; b.use({ c: '#ffb765', l: 7, e: 0.55 }); b.quad([x - ww, y - 0.42, z - 0.02], [x + ww, y - 0.42, z - 0.02], [x + ww, y + 0.42, z + 0.02], [x - ww, y + 0.42, z + 0.02]); b.use(trim); for (const q of [-1, 1]) { b.beam([x + q * ww, y - 0.5, z - 0.05], [x + q * ww, y + 0.5, z - 0.01], 0.09, 0.09, [1, 0, 0]); } b.use(dark); b.beam([x, y - 0.42, z - 0.04], [x, y + 0.42, z], 0.035, 0.035, [1, 0, 0]); b.beam([x - ww, y, z - 0.03], [x + ww, y, z - 0.03], 0.035, 0.035); } });
   }
@@ -209,11 +217,15 @@ export function build(spec: Spec): Built {
   const nG = Math.min(spec.guns, MAXG / 2 - 1);
   if (cls >= 12) rare({ b, d, h, k: cls, spec, th, dk, zs, zb, stacks, turrets, slots, lamps, wood, dark, trim });
   else if (cls >= 8) modern({ b, d, h, k: cls, spec, th, dk, zs, zb, stacks, turrets, slots, lamps, wood, dark, trim });
-  if (spec.weapon > 0) for (let i = steel ? turrets.reduce((n, _, q) => n + (cls === 11 ? 3 : 2) + q * 0, 0) : 0; i < nG; i++) for (const s of sides) { const idx = i * 2 + (s > 0 ? 0 : 1), g = gunSlot(d, h, cls, i, dk, s); slots.push({ side: s, p: g.muzzle, i: idx }); gun(b, spec, d, g, s, i, idx, F.accent, th); }
-  if (cls === 0 && spec.weapon > 0 && !spec.crewless) { slots.length = 0; for (const s of sides) slots.push({ side: s, p: [s * 0.3, 1.1, -1.55], i: 0 }); }
+  if (spec.weapon > 0 && spec.rig && cls > 0) {
+    // Colocadas a mano: una boca por pieza. Las torres disparan igual a las dos bandas, así que les sobra la copia.
+    for (let i = slots.length - 1; i >= 0; i--) if (slots[i].side < 0) slots.splice(i, 1); else { slots[i].yaw = turrets[slots[i].t!].rest; slots[i].arc = 2.45; }
+    spec.rig.forEach((p, j) => { const g = seat(d, h, p), idx = barrels(d) * 2 + j, s = g.yaw > Math.PI ? -1 : 1; slots.push({ side: s, p: g.muzzle, o: sub(g.muzzle, g.base), i: idx, yaw: g.yaw, arc: arcOf(d, p), kind: p.k }); gun(b, spec, d, g, s, j, idx, F.accent, th, p); });
+  } else if (spec.weapon > 0) for (let i = barrels(d); i < nG; i++) for (const s of sides) { const idx = i * 2 + (s > 0 ? 0 : 1), g = gunSlot(d, h, i, s); slots.push({ side: s, p: g.muzzle, i: idx }); gun(b, spec, d, g, s, i, idx, F.accent, th); }
+  if (cls === 0 && spec.weapon > 0 && !spec.crewless) { slots.length = 0; for (const s of sides) slots.push({ side: s, p: [s * 0.3, 1.1, -1.55], i: 0, yaw: (s * Math.PI) / 2, arc: Math.PI / 2 }); }
   if (spec.cls > LAST) relic({ b, d, h, k: cls, spec, th, dk, zs, zb, stacks, turrets, slots, lamps, wood, dark, trim }, SHIPS[spec.cls].id);
   // --- tripulación y faroles
-  if (!spec.crewless && cls >= 1 && !steel) { const nC = kn ? 3 : [0, 1, 2, 5, 6, 10, 14, 20, 16, 16][ix]; for (let i = 0; i < nC; i++) { const z = lerp(-0.3, 0.3, (i + 0.5) / nC) * d.L * 0.9 + (b.r() - 0.5), x = (i % 2 ? 1 : -1) * d.B * (cls < 3 ? 0.1 : 0.16 + b.r() * 0.08); sailor(b, 'marinero', 0.975 + i * 0.001, [x, dk(z) + 0.03, z], b.r() * 6.28, 'pie', { helmet: cls > 2 && i % 3 === 0 }); } const z = cls >= 5 ? zs + 3 : zs + (cls === 1 ? 1.5 : 2.4), y = cls >= 5 || cls === 3 ? poop : dk(z); sailor(b, 'timonel', 0.99, [cls === 2 ? -0.6 : 0, y + 0.03, z], 0, 'timonel', { tunic: F.accent, helmet: cls > 1 }); if (cls >= 5) b.piece('rueda', 0.92, dark, () => { const c: V3 = [0, y + 1.05, z + 0.55]; for (let k = 0; k < 8; k++) { const a = (k / 8) * 6.283; b.beam(c, [Math.sin(a) * 0.72, c[1] + Math.cos(a) * 0.72, c[2]], 0.05, 0.05, [0, 0, 1]); } b.tube(curve(20, t => [Math.sin(t * 6.283) * 0.52, c[1] + Math.cos(t * 6.283) * 0.52, c[2]]), 0.045, 6, false); b.beam([0, y, z + 0.8], [0, y + 1.1, z + 0.8], 0.3, 0.2, [0, 0, 1]); }); }
+  if (!spec.crewless && cls >= 1 && !steel) { const nC = kn ? 3 : [0, 1, 2, 5, 6, 10, 14, 20, 16, 16][ix]; for (let i = 0; i < nC; i++) { const z = lerp(-0.3, 0.3, (i + 0.5) / nC) * d.L * 0.9 + (b.r() - 0.5), x = (i % 2 ? 1 : -1) * d.B * (cls < 3 ? 0.1 : 0.16 + b.r() * 0.08); if (!taken(x, z)) sailor(b, 'marinero', 0.975 + i * 0.001, [x, dk(z) + 0.03, z], b.r() * 6.28, 'pie', { helmet: cls > 2 && i % 3 === 0 }); } const z = cls >= 5 ? zs + 3 : zs + (cls === 1 ? 1.5 : 2.4), y = cls >= 5 || cls === 3 ? poop : dk(z); sailor(b, 'timonel', 0.99, [cls === 2 ? -0.6 : 0, y + 0.03, z], 0, 'timonel', { tunic: F.accent, helmet: cls > 1 }); if (cls >= 5) b.piece('rueda', 0.92, dark, () => { const c: V3 = [0, y + 1.05, z + 0.55]; for (let k = 0; k < 8; k++) { const a = (k / 8) * 6.283; b.beam(c, [Math.sin(a) * 0.72, c[1] + Math.cos(a) * 0.72, c[2]], 0.05, 0.05, [0, 0, 1]); } b.tube(curve(20, t => [Math.sin(t * 6.283) * 0.52, c[1] + Math.cos(t * 6.283) * 0.52, c[2]]), 0.045, 6, false); b.beam([0, y, z + 0.8], [0, y + 1.1, z + 0.8], 0.3, 0.2, [0, 0, 1]); }); }
   if (cls >= 2 && cls < 14) { const P: V3[] = cls >= 9 ? [[0, dk(zs + 2) + (steel ? 2.2 : 3.4), zs + 0.9]] : cls >= 5 ? [[0, poop + 1.9, zs - 0.3], [-d.B * 0.24, poop + 1.6, zs - 0.15], [d.B * 0.24, poop + 1.6, zs - 0.15]] : [[0.0, (cls === 3 ? poop + 1.7 : dk(zs + 1.4) + (cls === 4 ? 3.2 : 1.9)), zs + 0.9]]; P.forEach(p => { lamps.push(p); b.piece('farol', 0.95, cls > 4 ? trim : C.hierro, () => { const k = 0.75 + Math.min(7, cls) * 0.09; b.beam([p[0], p[1] - (cls >= 9 ? 2.3 : 1.0), p[2] + 0.2], [p[0], p[1] - 0.2 * k, p[2]], 0.05, 0.05, [0, 0, 1]); b.lathe(p, [[0.02, 0.42 * k], [0.16 * k, 0.3 * k], [0.19 * k, 0.24 * k], [0.14 * k, 0.24 * k]], 8); b.lathe(p, [[0.12 * k, -0.2 * k], [0.15 * k, -0.17 * k], [0.13 * k, -0.13 * k]], 8); for (let q = 0; q < 6; q++) { const a = (q / 6) * 6.283; b.beam([p[0] + Math.sin(a) * 0.13 * k, p[1] - 0.15 * k, p[2] + Math.cos(a) * 0.13 * k], [p[0] + Math.sin(a) * 0.16 * k, p[1] + 0.25 * k, p[2] + Math.cos(a) * 0.16 * k], 0.02, 0.02, [0, 0, 1]); } b.use(C.luz); b.ball(p, [0.08 * k, 0.13 * k, 0.08 * k], 8); }); }); }
   // --- tapa invisible: impide que el mar se dibuje dentro del casco
   const lp: number[] = [], li: number[] = [], LN = 32; for (let i = 0; i <= LN; i++) { const p = h.p(i / LN, 0.985); lp.push(-p[0], p[1] - 0.02, p[2], p[0], p[1] - 0.02, p[2]); if (i < LN) { const a = i * 2; li.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
@@ -223,37 +235,40 @@ export function build(spec: Spec): Built {
 
 export function barrel(b: PB, tag: string, ord: number, at: V3, y: (z: number) => number, s = 1) { const p: V3 = [at[0], y(at[2]), at[2]]; b.piece(tag, ord, C.roble, () => { b.lathe(p, [[0, 0.02], [0.23 * s, 0.02], [0.24 * s, 0], [0.29 * s, 0.28 * s], [0.3 * s, 0.42 * s], [0.29 * s, 0.56 * s], [0.24 * s, 0.84 * s], [0.22 * s, 0.84 * s], [0.22 * s, 0.8 * s], [0, 0.8 * s]], 14); b.use(C.hierro); for (const k of [0.1, 0.27, 0.57, 0.74]) { const r = (0.24 + 0.06 * Math.sin((k / 0.84) * Math.PI)) * s; b.lathe(p, [[r + 0.002, (k - 0.022) * s], [r + 0.011, k * s], [r + 0.002, (k + 0.022) * s]], 14); } }); }
 
-interface G { base: V3; muzzle: V3; deck: number; yaw: number }
+/** Asiento de una pieza: base, boca, cubierta (0 = al aire libre) y rumbo. */
+export interface G { base: V3; muzzle: V3; deck: number; yaw: number }
 /** Dónde va cada arma: primero la cubierta alta, desde el centro hacia los extremos, y luego las bajas. */
-function gunSlot(d: Def, h: Hull, cls: number, i: number, dk: (z: number) => number, s: number): G {
+export function gunSlot(d: Def, h: Hull, i: number, s: number): G {
+  const cls = d.k, yaw = s > 0 ? Math.PI / 2 : Math.PI * 1.5, dk = (z: number) => h.deckY(h.tz(z));
   if (cls >= 8) { // vapor y acero: filas a lo largo, dejando libre el tambor de las ruedas
     const st = cls >= 10, ds = cls === 8 ? [3.5, 2.9] : cls === 9 ? [4.5, 3.4] : [cls === 11 ? 4.6 : 4.1], R = [27, 29, 25, 28][cls - 8], rows = ds.map(q => { const Z: number[] = []; for (let z = q / 2; z < R; z += q) for (const e of [z, -z]) if (cls !== 8 || Math.abs(e - 1) > 6.4) Z.push(e); return Z; }); let k = i - (st ? (cls === 11 ? 12 : 8) : 0), dc = 0; while (dc < rows.length - 1 && k >= rows[dc].length) k -= rows[dc++].length; const z = rows[dc][Math.min(k, rows[dc].length - 1)], t = h.tz(z);
-    if (!st && dc === 0) { const y = dk(z) + 0.03, x = h.xAt(t, h.sheer(t)) - 1.65; return { base: [x * s, y, z], muzzle: [(x + 1.6) * s, y + 1.1, z], deck: 0, yaw: 0 }; }
-    const y = h.deckY(t) - (st ? 1.75 : 1.5), x = h.xAt(t, y); return { base: [x * s, y, z], muzzle: [(x + 1.8) * s, y, z], deck: 1, yaw: 0 };
+    if (!st && dc === 0) { const y = dk(z) + 0.03, x = h.xAt(t, h.sheer(t)) - 1.65; return { base: [x * s, y, z], muzzle: [(x + 1.6) * s, y + 1.1, z], deck: 0, yaw }; }
+    const y = h.deckY(t) - (st ? 1.75 : 1.5), x = h.xAt(t, y); return { base: [x * s, y, z], muzzle: [(x + 1.8) * s, y, z], deck: st ? 1 : dc, yaw };
   }
-  if (cls === 2.5) { const z = [0.4, -2.2, 3.2, -4.4, 5.4][i % 5], x = h.xAt(h.tz(z), h.sheer(h.tz(z))) - 1.1, y = dk(z) + 0.03; return { base: [x * s, y, z], muzzle: [(x + 1.2) * s, y + 0.95, z], deck: 0, yaw: 0 }; }
+  if (cls === 2.5) { const z = [0.4, -2.2, 3.2, -4.4, 5.4][i % 5], x = h.xAt(h.tz(z), h.sheer(h.tz(z))) - 1.1, y = dk(z) + 0.03; return { base: [x * s, y, z], muzzle: [(x + 1.2) * s, y + 0.95, z], deck: 0, yaw }; }
   const per = [1, 2, 4, 5, 7, 5, 6, 8][cls]; let deck = 0, k = i, n = per; const caps = cls === 5 ? [5, 4] : cls === 6 ? [6, 10] : cls === 7 ? [8, 10, 10] : [per]; while (deck < caps.length - 1 && k >= caps[deck]) { k -= caps[deck]; deck++; } n = caps[deck];
   const ord = (k % 2 ? 1 : -1) * Math.ceil(k / 2), span = [0, 1.5, 9, 9, 20, 13, deck ? 27 : 17, deck ? 38 : 26][cls], c = [0, -0.6, 0.4, 0.3, 1.2, 0.5, 0, 1][cls], z = c + (n > 1 ? (ord / (n / 2)) * (span / 2) : 0) + (cls === 2 ? 0.68 : 0), t = h.tz(z);
-  if (cls === 0) return { base: [0, -0.16, -1.75], muzzle: [0, 1, -1.7], deck: 0, yaw: 0 };
-  if (deck === 0) { const y = cls === 4 ? dk(z) + 0.36 : dk(z) + 0.03, x = h.xAt(t, h.sheer(t)) - [0, 0.55, 0.75, 1.15, 1.6, 1.35, 1.5, 1.6][cls]; return { base: [x * s, y, z], muzzle: [(x + 1.3) * s, y + 0.95, z], deck, yaw: 0 }; }
-  const y = h.deckY(t) - (cls === 5 ? 1.5 : 1.55) - (deck - 1) * 2.15 - (cls === 7 ? 0.5 : 0), x = h.xAt(t, y); return { base: [x * s, y, z], muzzle: [(x + 1.3) * s, y, z], deck, yaw: 0 };
+  if (cls === 0) return { base: [0, -0.16, -1.75], muzzle: [0, 1, -1.7], deck: 0, yaw };
+  if (deck === 0) { const y = cls === 4 ? dk(z) + 0.36 : dk(z) + 0.03, x = h.xAt(t, h.sheer(t)) - [0, 0.55, 0.75, 1.15, 1.6, 1.35, 1.5, 1.6][cls]; return { base: [x * s, y, z], muzzle: [(x + 1.3) * s, y + 0.95, z], deck, yaw }; }
+  const y = h.deckY(t) - (cls === 5 ? 1.5 : 1.55) - (deck - 1) * 2.15 - (cls === 7 ? 0.5 : 0), x = h.xAt(t, y); return { base: [x * s, y, z], muzzle: [(x + 1.3) * s, y, z], deck, yaw };
 }
-function gun(b: PB, sp: Spec, d: Def, g: G, s: number, i: number, idx: number, accent: string, th: number) {
-  const W = WEAPONS[sp.weapon], w = W.look, sz = Math.min(1.4, W.size) * (w === 5 || w >= 8 ? 1 : 1), tag = `arma${sp.weapon}.${s > 0 ? 'b' : 'e'}.${i}`, o = 0.9 + (i / 32) * 0.05, [x, y, z] = g.base, seed = i * 3 + (s > 0 ? 1 : 2);
+function gun(b: PB, sp: Spec, d: Def, g: G, s: number, i: number, idx: number, accent: string, th: number, pc?: Piece) {
+  const W0 = WEAPONS[sp.weapon], K = pc ? pieceOf(pc.k) : null, W = K?.look ? { look: K.look, size: K.size!, shot: K.shot! } : W0, w = W.look, sn = Math.sin(g.yaw), cs = Math.cos(g.yaw), at = (f: number, l: number): V3 => [g.base[0] + sn * f + cs * l, g.base[1], g.base[2] + cs * f - sn * l], sz = Math.min(1.4, W.size) * (w === 5 || w >= 8 ? 1 : 1), tag = pc ? `arma${sp.weapon}.${pc.k}.${pc.x}.${pc.z}.${pc.a}.${pc.d}` : `arma${sp.weapon}.${s > 0 ? 'b' : 'e'}.${i}`, o = 0.9 + (i / 32) * 0.05, [x, y, z] = g.base, seed = i * 3 + (s > 0 ? 1 : 2);
   if (d === DEFS[0]) { if (s < 0) return; b.piece(tag, o, C.paja, () => { b.lathe([-0.28, -0.16, -1.35], [[0.15, 0], [0.2, 0.12], [0.21, 0.2], [0.19, 0.2], [0.13, 0.03]], 12); b.use(C.piedra); for (let k = 0; k < 9; k++) b.ball([-0.28 + Math.sin(k * 2.4) * 0.1, 0.01 + (k % 3) * 0.035, -1.35 + Math.cos(k * 2.4) * 0.1], [0.055, 0.045, 0.05], 6); }); if (!sp.crewless) sailor(b, tag, o + 0.02, [0, -0.16, -1.72], 0, 'pie', { seed: 5, tunic: '#6b5a3a' }); return; }
-  if (w <= 2) { if (w === 1) { b.piece(tag, o, C.paja, () => { b.lathe([x - s * 0.1, y, z + 0.4], [[0.16, 0], [0.21, 0.14], [0.22, 0.24], [0.2, 0.24], [0.14, 0.03]], 12); b.use(C.piedra); for (let k = 0; k < 9; k++) b.ball([x - s * 0.1 + Math.sin(k * 2.4) * 0.11, y + 0.2 + (k % 3) * 0.03, z + 0.4 + Math.cos(k * 2.4) * 0.11], [0.06, 0.05, 0.055], 6); }); }
-    if (!sp.crewless) sailor(b, tag, o + 0.01, [x, y, z], (s * Math.PI) / 2, w === 1 ? 'pie' : 'ballesta', { helmet: w === 2, seed, tunic: accent }); return; }
-  const base = b.mx, M = TR(x, y, z, s > 0 ? Math.PI / 2 : -Math.PI / 2, sz), rec = (a: number) => { b.rigv = [4, s, a, 0, idx]; };
+  if (w <= 2) { if (w === 1) { const q = at(-0.1, 0.4); b.piece(tag, o, C.paja, () => { b.lathe(q, [[0.16, 0], [0.21, 0.14], [0.22, 0.24], [0.2, 0.24], [0.14, 0.03]], 12); b.use(C.piedra); for (let k = 0; k < 9; k++) b.ball([q[0] + Math.sin(k * 2.4) * 0.11, y + 0.2 + (k % 3) * 0.03, q[2] + Math.cos(k * 2.4) * 0.11], [0.06, 0.05, 0.055], 6); }); }
+    if (!sp.crewless) sailor(b, tag, o + 0.01, [x, y, z], g.yaw, w === 1 ? 'pie' : 'ballesta', { helmet: w === 2, seed, tunic: accent }); return; }
+  const base = b.mx, M = TR(x, y, z, g.yaw, sz), rec = (a: number) => { b.rigv = [4, sn, a, cs, idx]; b.pivot = [x, y, z]; };
+  if (!g.deck) rec(0);
   b.at(base ? base.clone().multiply(M) : M, () => {
     if (w === 3) { b.piece(tag, o, C.robleOsc, () => { for (const k of [-1, 1]) { b.beam([k * 0.3, 0, -0.45], [k * 0.05, 0.75, 0], 0.09, 0.09); b.beam([k * 0.3, 0, 0.45], [k * 0.05, 0.75, 0], 0.09, 0.09); } b.beam([-0.36, 0.05, -0.45], [0.36, 0.05, -0.45], 0.09, 0.09); b.beam([-0.36, 0.05, 0.45], [0.36, 0.05, 0.45], 0.09, 0.09); }); rec(0.18); b.piece(tag, o + 0.006, C.roble, () => { b.beam([0, 0.84, -0.95], [0, 0.98, 1.05], 0.15, 0.16); b.use(C.hierro); for (const k of [-1, 1]) { b.box([k * 0.17, 0.95, 0.72], [0.12, 0.34, 0.14]); } b.use(C.robleOsc); for (const k of [-1, 1]) b.tube([[k * 0.17, 0.95, 0.72], [k * 0.6, 0.94, 0.66], [k * 0.98, 0.93, 0.42]], t => 0.045 - t * 0.02, 7); b.use(C.cuerda); b.tube([[-0.98, 0.93, 0.42], [0, 0.93, -0.35], [0.98, 0.93, 0.42]], 0.012, 5); b.use(C.pino); b.tube([[0, 0.99, -0.35], [0, 1.08, 1.15]], 0.03, 6); b.use(C.hierro); b.tube([[0, 1.075, 1.1], [0, 1.1, 1.42]], t => 0.05 * (1 - t) + 0.004, 6); }); }
-    else if (w === 4) { b.piece(tag, o, C.robleOsc, () => { for (const k of [-1, 1]) { b.beam([k * 0.36, 0.1, -0.85], [k * 0.36, 0.1, 0.65], 0.12, 0.16); b.beam([k * 0.36, 0.1, 0.35], [k * 0.36, 1.0, 0.1], 0.11, 0.11); b.beam([k * 0.36, 0.1, -0.35], [k * 0.36, 0.95, 0.05], 0.09, 0.09); } b.beam([-0.45, 1.0, 0.12], [0.45, 1.0, 0.12], 0.13, 0.13); b.use(C.cuerda); b.tube([[-0.32, 0.28, 0], [0.32, 0.28, 0]], 0.1, 10); }); b.rigv = [9, x, y + 0.28 * sz, z, idx]; b.piece(tag, o + 0.006, C.roble, () => { b.beam([0, 0.28, 0], [0, 0.72, -1.0], 0.09, 0.1); b.use(C.bronce); b.lathe([0, 0.7, -1.08], [[0.05, 0], [0.17, 0.06], [0.2, 0.17], [0.18, 0.17], [0.05, 0.03]], 10); if (W.shot === 'fuego') { b.use({ c: '#ff7a24', l: 7, e: 0.8 }); b.ball([0, 0.88, -1.08], [0.12, 0.1, 0.12], 8); } else { b.use(C.roca); b.ball([0, 0.9, -1.08], [0.17, 0.15, 0.17], 8); } }); if (W.shot === 'roca') b.piece(tag, o + 0.008, C.roca, () => { for (let k = 0; k < 6; k++) b.ball([-0.75 + (k % 3) * 0.2, 0.12 + (k > 2 ? 0.17 : 0), -0.5 + (k % 2) * 0.17], [0.13, 0.11, 0.12], 7); }); }
+    else if (w === 4) { b.piece(tag, o, C.robleOsc, () => { for (const k of [-1, 1]) { b.beam([k * 0.36, 0.1, -0.85], [k * 0.36, 0.1, 0.65], 0.12, 0.16); b.beam([k * 0.36, 0.1, 0.35], [k * 0.36, 1.0, 0.1], 0.11, 0.11); b.beam([k * 0.36, 0.1, -0.35], [k * 0.36, 0.95, 0.05], 0.09, 0.09); } b.beam([-0.45, 1.0, 0.12], [0.45, 1.0, 0.12], 0.13, 0.13); b.use(C.cuerda); b.tube([[-0.32, 0.28, 0], [0.32, 0.28, 0]], 0.1, 10); }); b.rigv = [9, x, y + 0.28 * sz, z, idx + 64 * Math.round(g.yaw / STEP)]; b.piece(tag, o + 0.006, C.roble, () => { b.beam([0, 0.28, 0], [0, 0.72, -1.0], 0.09, 0.1); b.use(C.bronce); b.lathe([0, 0.7, -1.08], [[0.05, 0], [0.17, 0.06], [0.2, 0.17], [0.18, 0.17], [0.05, 0.03]], 10); if (W.shot === 'fuego') { b.use({ c: '#ff7a24', l: 7, e: 0.8 }); b.ball([0, 0.88, -1.08], [0.12, 0.1, 0.12], 8); } else { b.use(C.roca); b.ball([0, 0.9, -1.08], [0.17, 0.15, 0.17], 8); } }); if (W.shot === 'roca') rec(0); if (W.shot === 'roca') b.piece(tag, o + 0.008, C.roca, () => { for (let k = 0; k < 6; k++) b.ball([-0.75 + (k % 3) * 0.2, 0.12 + (k > 2 ? 0.17 : 0), -0.5 + (k % 2) * 0.17], [0.13, 0.11, 0.12], 7); }); }
     else { const B = w === 5, L = [1.75, 2.1, 2.5, 2.2, 3.0, 3.5, 3.9][w - 5], r = [0.21, 0.17, 0.19, 0.24, 0.19, 0.18, 0.19][w - 5], m = B ? C.hierro : w === 6 ? C.bronce : w >= 9 ? { c: '#6d7278', l: 1, r: 0.4, m: 0.85 } : { c: '#35373a', l: 1, r: 0.5, m: 0.8 }, cas = d.k >= 10, yb = g.deck ? 0 : 0.62;
       if (g.deck && cas) b.piece(tag, o, GRIS, () => { b.grid(12, 1, (u, v) => { const a = (u - 0.5) * 3.0; return [Math.sin(a) * 0.95, (v - 0.5) * 1.5, Math.cos(a) * 0.75 - 0.05]; }, (u, v) => [u * 1.4, v * 0.8], p => [p[0], 0, p[2]]); for (const q of [-0.75, 0.75]) b.grid(12, 1, (u, v) => { const a = (u - 0.5) * 3.0; return [Math.sin(a) * 0.95 * v, q, (Math.cos(a) * 0.75 - 0.05) * v]; }, (u, v) => [u, v], () => [0, q, 0]); b.use(NEGRO); b.box([0, 0.02, 0.7], [0.5, 0.62, 0.1]); });
       else if (g.deck) { b.piece(tag, o, C.robleOsc, () => { const q = 0.48; for (const k of [-1, 1]) { b.beam([k * q, -q, 0.06], [k * q, q, 0.06], 0.12, 0.16, [0, 0, 1]); b.beam([-q, k * q, 0.06], [q, k * q, 0.06], 0.16, 0.12); } b.use({ c: '#0c0806' }); b.quad([-q, -q, th + 0.03], [q, -q, th + 0.03], [q, q, th + 0.03], [-q, q, th + 0.03]); b.use({ c: accent }); b.beam([-q, q + 0.12, 0.1], [-q, q + 0.62, 0.72], 0.05, 0.05); b.at(b.mx!.clone().identity(), () => {}); b.quad([-q, q + 0.08, 0.12], [q, q + 0.08, 0.12], [q, q + 0.42, 0.95], [-q, q + 0.42, 0.95]); }); }
       else b.piece(tag, o, C.robleOsc, () => { for (const k of [-1, 1]) { b.beam([k * 0.27, 0.36, -0.75], [k * 0.24, 0.42, 0.55], 0.11, 0.34); b.use(C.roble); for (const q of [-0.55, 0.38]) b.at(TR(k * 0.4, 0.17, q, 0, 1, 0, Math.PI / 2), () => b.lathe([0, 0, 0], [[0, 0.06], [0.17, 0.06], [0.17, -0.06], [0, -0.06]], 12)); b.use(C.robleOsc); } b.beam([-0.38, 0.17, -0.55], [0.38, 0.17, -0.55], 0.12, 0.12); b.beam([-0.38, 0.17, 0.38], [0.38, 0.17, 0.38], 0.12, 0.12); });
       rec(0.75); b.piece(tag, o + 0.006, m, () => { const z0 = g.deck ? -0.4 : -0.85, P: [number, number][] = B ? [[0, 0], [r * 0.7, 0.02], [r * 0.75, 0.45], [r * 1.05, 0.5], [r, L * 0.92], [r * 1.2, L * 0.93], [r * 1.2, L], [r * 0.7, L], [r * 0.66, L * 0.8], [0, L * 0.8]] : w === 8 ? [[0, -0.12], [0.07, -0.08], [0.09, 0], [r * 1.0, 0.04], [r * 1.25, 0.14], [r * 1.25, 0.8], [r * 0.95, 1.05], [r * 0.8, L * 0.92], [r * 0.95, L * 0.95], [r * 0.95, L], [r * 0.62, L], [r * 0.58, L * 0.8], [0, L * 0.8]] : w >= 9 ? [[0, 0], [r * 1.05, 0], [r * 1.15, 0.05], [r * 1.15, 0.7], [r * 0.95, 0.74], [r * 0.95, L * 0.42], [r * 0.78, L * 0.44], [r * 0.6, L * 0.94], [r * 0.72, L * 0.96], [r * 0.72, L], [r * 0.4, L], [r * 0.36, L * 0.85], [0, L * 0.85]] : [[0, -0.1], [0.05, -0.08], [0.07, 0], [r * 0.9, 0.03], [r * 1.12, 0.1], [r * 1.1, 0.5], [r * 1.2, 0.52], [r * 0.95, 0.58], [r * 0.72, L * 0.9], [r * 0.98, L * 0.94], [r * 1.02, L], [r * 0.5, L], [r * 0.46, L * 0.8], [0, L * 0.8]]; b.at(TR(0, yb, z0, 0, 1, Math.PI / 2 - 0.04), () => { b.lathe([0, 0, 0], P, 14); if (B) for (let k = 0; k < 7; k++) b.lathe([0, 0.55 + k * ((L - 0.6) / 7), 0], [[r, 0], [r * 1.13, 0.03], [r * 1.13, 0.09], [r, 0.12]], 14); else if (w === 6) { b.use(C.oro); b.lathe([0, L * 0.45, 0], [[r * 0.93, 0], [r * 1.08, 0.03], [r * 0.93, 0.06]], 14); } }); }); }
   });
-  b.rigv = [0, 0, 0, 0, 0]; if (w >= 3 && g.deck === 0 && !sp.crewless && i % 2 === 0) sailor(b, tag, o + 0.012, [x - s * 1.25, y, z + 0.55], (s * Math.PI) / 2, 'pie', { helmet: true, seed });
+  b.rigv = [0, 0, 0, 0, 0]; b.pivot = null; if (w >= 3 && g.deck === 0 && !sp.crewless && (pc ? pc.z + (pc.x > 0 ? 0 : 1) : i) % 2 < 1) sailor(b, tag, o + 0.012, at(-1.25, 0.55), g.yaw, 'pie', { helmet: true, seed });
 }
 /** Cabeza de dragón: cuello curvo, fauces, ojos y crin tallada. */
 function dragon(b: PB, p: V3, s: number) {

@@ -51,7 +51,7 @@ mat3 tbnOf(vec3 N,vec3 p,vec2 uv){ vec3 a=dFdx(p),b=dFdy(p); vec2 c=dFdx(uv),d=d
 
 const SHIP_V = /* glsl */`
 attribute vec3 aCol; attribute vec4 aMat; attribute vec3 aPiv; attribute vec4 aInf; attribute vec4 aRig;
-uniform float uBuild,uTime,uRowT,uSteer; uniform vec3 uFrom; uniform vec2 uRowA; uniform float uGun[${MAXG}]; uniform float uTur[4]; uniform float uRot; uniform vec4 uDip; uniform mat4 uMast[4];
+uniform float uBuild,uTime,uRowT,uSteer; uniform vec3 uFrom; uniform vec2 uRowA; uniform vec2 uGun[${MAXG}]; uniform float uTur[4]; uniform float uRot; uniform vec4 uDip; uniform mat4 uMast[4];
 varying vec3 vCol; varying vec4 vMt; varying vec3 vLoc; varying vec2 vTu; varying float vSeed; varying float vSolid; varying vec3 vWP;
 mat3 rx(float a){ float c=cos(a),s=sin(a); return mat3(1,0,0,0,c,s,0,-s,c); }
 mat3 ry(float a){ float c=cos(a),s=sin(a); return mat3(c,0,-s,0,1,0,s,0,c); }
@@ -65,13 +65,15 @@ void shipAnim(inout vec3 P,inout vec3 N){
   else if(rig==2){ mat3 m=rx((-cos(w0)*.42-.08)*am); P=aRig.xyz+m*(P-aRig.xyz); N=m*N; }
   else if(rig==3){ mat3 m=rx((-cos(w0)*.42-.08)*am); vec3 hip=vec3(aPiv.x*0.+aRig.x,aRig.y-.5,aRig.z); vec3 sh=hip+m*vec3(0.,.5,0.); float th; mat3 om=oarM(sign(aPiv.x),th); vec3 hd=aPiv+om*vec3(-abs(P.z),0.,0.); 
     float t=aRig.w; vec3 el=mix(sh,hd,.5)+vec3(sign(sh.x-aPiv.x*.0)*.05,-.2+.0*t,0.12); vec3 c=mix(mix(sh,el,t),mix(el,hd,t),t); vec3 d=normalize(mix(el-sh,hd-el,t)); vec3 X=normalize(cross(vec3(0,1,0.01),d)),Y=cross(d,X); vec2 o=P.xy; P=c+X*o.x+Y*o.y; N=normalize(X*N.x+Y*N.y+d*N.z*.2); }
-  else if(rig==4){ P.x-=aRig.x*aRig.y*uGun[int(aRig.w+.5)]; }
+  // Pieza de cubierta: retrocede por donde mira (x, z) y gira sobre su base (aPiv).
+  else if(rig==4){ int q=int(aRig.w+.5); P-=vec3(aRig.x,0.,aRig.z)*aRig.y*uGun[q].x; mat3 m=ry(uGun[q].y); P=aPiv+m*(P-aPiv); N=m*N; }
   else if(rig==5){ float k=aRig.w; float a=uTime*7.-k*5.; P+=vec3(cos(a*.6)*.12,sin(a)*.10,sin(a*.8)*.05)*k; N=normalize(N+vec3(0.,0.,cos(a)*.5)); }
   else if(rig==6){ float q=fract(uTime*.95+aRig.w); float a=q<.62?-1.9*smoothstep(0.,.62,q):-1.9*(1.-smoothstep(.62,.72,q)); mat3 m=rx(a); P=aRig.xyz+m*(P-aRig.xyz); N=m*N; }
   else if(rig==7){ float a=sin(uTime*1.3+aRig.w*40.)*.035; mat3 m=rz(a)*rx(a*.7); P=aRig.xyz+m*(P-aRig.xyz); N=m*N; }
   else if(rig==8){ mat3 m=ry(uSteer*.55); P=aRig.xyz+m*(P-aRig.xyz); N=m*N; }
-  else if(rig==9){ float a=-1.5*uGun[int(aRig.w+.5)]; mat3 m=rz(a*sign(aRig.x)); vec3 pv=vec3(aRig.x,aRig.y,aRig.z); P=pv+m*(P-pv); N=m*N; }
-  else if(rig==10){ int q=int(aRig.w+.5); P.z-=uGun[q/16]*1.5; mat3 m=ry(uTur[q%16]); P=aRig.xyz+m*(P-aRig.xyz); N=m*N; }
+  // Brazo de catapulta: w lleva el número de pieza y, por encima de 64, su rumbo en pasos de 15 grados.
+  else if(rig==9){ int q=int(aRig.w+.5); float y=float(q/64)*.2617994; q=q%64; mat3 m=ry(y+uGun[q].y)*rx(1.5*uGun[q].x)*ry(-y); P=aRig.xyz+m*(P-aRig.xyz); N=m*N; }
+  else if(rig==10){ int q=int(aRig.w+.5); P.z-=uGun[q/16].x*1.5; mat3 m=ry(uTur[q%16]); P=aRig.xyz+m*(P-aRig.xyz); N=m*N; }
   else if(rig==11){ mat3 m=rx(uRot); P=aRig.xyz+m*(P-aRig.xyz); N=m*N; }
   else if(rig==12){ mat3 m=rz(uRot*2.3*aRig.w); P=aRig.xyz+m*(P-aRig.xyz); N=m*N; }
   vLoc=P; int mi=int(aInf.w+.5); if(mi>0){ mat4 mm=uMast[mi-1]; P=(mm*vec4(P,1.)).xyz; N=mat3(mm)*N; }
@@ -93,14 +95,14 @@ export type ShipUniforms = {
   /** Transparencia de las velas propias al apuntar (0 = opacas). */
   uFade: THREE.IUniform<number>;
   uBuild: { value: number }; uRowT: { value: number }; uSteer: { value: number }; uFrom: { value: THREE.Vector3 }; uRowA: { value: THREE.Vector2 };
-  uGun: { value: number[] }; uTur: { value: number[] }; uRot: { value: number }; uDip: { value: THREE.Vector4 }; uMast: { value: THREE.Matrix4[] }; uHoles: { value: THREE.Vector4[] }; uHoleN: { value: number };
+  /** Por pieza, dos números: retroceso y cuánto se desvía de su rumbo para apuntar. */ uGun: { value: number[] }; uTur: { value: number[] }; uRot: { value: number }; uDip: { value: THREE.Vector4 }; uMast: { value: THREE.Matrix4[] }; uHoles: { value: THREE.Vector4[] }; uHoleN: { value: number };
   uAge: { value: number }; uDmg: { value: number }; uWet: { value: number }; uSplit: { value: THREE.Vector4 }; /** Resplandor de la definitiva: color y fuerza. */ uGlow: { value: THREE.Vector4 };
   uFurl: { value: number }; uFill: { value: number }; uGust: { value: number }; uSH: { value: THREE.Vector4[] }; uSHN: { value: number };
 };
 export function shipUniforms(age = 0.3): ShipUniforms {
   return { uFade: { value: 0 },
     uBuild: { value: 1 }, uRowT: { value: 0 }, uSteer: { value: 0 }, uFrom: { value: new THREE.Vector3(8, 0, 0) }, uRowA: { value: new THREE.Vector2() },
-    uGun: { value: new Array(MAXG).fill(0) }, uTur: { value: [0, 0, 0, 0] }, uRot: { value: 0 }, uDip: { value: new THREE.Vector4(0.33, 0.1, 0.33, 0.1) }, uMast: { value: [0, 1, 2, 3].map(() => new THREE.Matrix4()) }, uHoles: { value: Array.from({ length: MAXH }, () => new THREE.Vector4()) }, uHoleN: { value: 0 },
+    uGun: { value: new Array(MAXG * 2).fill(0) }, uTur: { value: [0, 0, 0, 0] }, uRot: { value: 0 }, uDip: { value: new THREE.Vector4(0.33, 0.1, 0.33, 0.1) }, uMast: { value: [0, 1, 2, 3].map(() => new THREE.Matrix4()) }, uHoles: { value: Array.from({ length: MAXH }, () => new THREE.Vector4()) }, uHoleN: { value: 0 },
     uAge: { value: age }, uDmg: { value: 0 }, uWet: { value: 0.3 }, uSplit: { value: new THREE.Vector4(0, 0, 1, 1) }, uGlow: { value: new THREE.Vector4(1, 1, 1, 0) },
     uFurl: { value: 1 }, uFill: { value: 0.7 }, uGust: { value: 0 }, uSH: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uSHN: { value: 0 },
   };

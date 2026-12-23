@@ -1,5 +1,5 @@
 // Estado guardable y fórmulas de economía. Sin dibujado.
-import { FACTIONS, LAST, MATS, OWN, NO_MODS, PLAYABLE, PORT_COST, QUEEN_SEA, SHIPS, ULTS, ULT_SHIP, UPGRADES, WEAPONS, ZONES, isPort, type FactionId, type MatId, type Mods, type PortKind, type ShipClass, type Upgrade, type UpgradeId } from './config';
+import { FACTIONS, LAST, MATS, OWN, NO_MODS, PIECES, PLAYABLE, PORT_COST, QUEEN_SEA, SHIPS, ULTS, ULT_SHIP, UPGRADES, WEAPONS, ZONES, autoRate, isPort, type FactionId, type MatId, type Mods, type Piece, type PieceKind, type PortKind, type ShipClass, type Upgrade, type UpgradeId } from './config';
 
 /** Puerto fundado: oficio, sitio y rumbo del muelle. */
 export interface PortSave { k: PortKind; x: number; z: number; yaw: number }
@@ -16,16 +16,18 @@ export interface Save {
   mats: Record<MatId, number>; lords: Record<MatId, number>; notes: string[];
   /** Mejor ritmo de oro por segundo de un viaje: las rutas comerciales pagan una parte. */
   rate: number;
+  /** Armas colocadas a mano en cada barco, por su índice en SHIPS. Si falta uno, lleva la colocación de siempre. */
+  rig: Record<number, Piece[]>;
   stats: { earned: number; sunk: number; trips: number; deaths: number; time: number };
-  settings: { quality: number; volume: number; music: number; sens: number; invertY: boolean; /** Panel de daño por segundo desplegado. */ dps: boolean };
+  settings: { quality: number; volume: number; music: number; sens: number; invertY: boolean; /** Panel de daño por segundo desplegado. */ dps: boolean; /** Las piezas disparan solas, si se ha comprado la mejora. */ auto: boolean };
 }
 const none = () => Object.fromEntries(MATS.map(m => [m.id, 0])) as Record<MatId, number>;
 export function newSave(): Save {
   const up = Object.fromEntries(UPGRADES.map(u => [u.id, 0])) as Record<UpgradeId, number>;
   return {
-    v: 2, faction: null, gold: 0, ship: 0, weapon: 0, up, bestZone: 0, legend: 0, won: false, seenIntro: false, queen: false, ports: [], port: -1, seen: '', rate: 0, hull: -1, fleet: [], recipes: [], mats: none(), lords: none(), notes: [],
+    v: 2, faction: null, gold: 0, ship: 0, weapon: 0, up, bestZone: 0, legend: 0, won: false, seenIntro: false, queen: false, ports: [], port: -1, seen: '', rate: 0, hull: -1, fleet: [], recipes: [], mats: none(), lords: none(), notes: [], rig: {},
     stats: { earned: 0, sunk: 0, trips: 0, deaths: 0, time: 0 },
-    settings: { quality: 2, volume: 0.7, music: 0.7, sens: 1, invertY: false, dps: true },
+    settings: { quality: 2, volume: 0.7, music: 0.7, sens: 1, invertY: false, dps: true, auto: true },
   };
 }
 
@@ -34,6 +36,7 @@ export interface Stats {
   dmg: number; reload: number; range: number; shotSpeed: number; spread: number; guns: number; crit: number;
   ram: number; regen: number; gold: number; loot: number; pickup: number; vision: number; burn: number;
   armor: number; onKill: number; critX: number; bonus: number; bounty: number; passive: number; ult: number; charge: number; ghost: number;
+  /** Parte de la cadencia a la que disparan solas; 0 = solo a mano. */ auto: number;
 }
 
 export function modsOf(s: Save): Mods {
@@ -78,10 +81,17 @@ export function stats(s: Save): Stats {
     ult: 1 + 0.08 * u.maestria,
     charge: 1 + 0.03 * u.maestria + 0.07 * u.coraje,
     ghost: x?.ghost ?? 0,
+    auto: autoRate(u.artilleros),
   };
 }
 /** Daño por segundo teórico con todas las piezas de una banda. */
 export const dpsOf = (t: Stats) => (t.guns * t.dmg * (1 + (t.critX - 1) * t.crit)) / t.reload;
+/** Lo que hace un tipo de pieza con las mejoras puestas. */
+export interface Gun { dmg: number; reload: number; range: number; speed: number; spread: number }
+export function gunStats(t: Stats, k: PieceKind): Gun {
+  const range = t.range * k.range;
+  return { dmg: t.dmg * k.dmg, reload: t.reload * k.reload, range, speed: k.lob ? Math.sqrt(9.81 * range * 1.6) : t.shotSpeed * Math.sqrt(k.range), spread: t.spread * k.spread };
+}
 /** Daño de cada misil o torpedo; 0 si el casco no lleva lanzadores. */
 export function ownDmg(s: Save, t: Stats): number { const x = SHIPS[hullOf(s)].special; if (!x?.own || !s.weapon) return 0; const o = OWN[x.own]; return ((dpsOf(t) / x.dmg) * o.power) / o.n; }
 /** Daño por segundo con los lanzadores incluidos. */
@@ -194,6 +204,12 @@ export function fmt(n: number): string {
   return (n < 99.95 ? n.toFixed(1) : n.toFixed(0)).replace('.', ',') + SUF[i];
 }
 
+/** Solo comprueba la forma: si una pieza ya no cabe, la quita quien conoce el casco. */
+function parseRig(x: unknown): Record<number, Piece[]> {
+  const out: Record<number, Piece[]> = {}; if (!x || typeof x !== 'object') return out;
+  for (let i = 0; i < SHIPS.length; i++) { const L = (x as Record<number, unknown>)[i]; if (!Array.isArray(L)) continue; out[i] = (L as Partial<Piece>[]).filter(p => p && PIECES.some(k => k.id === p.k) && [p.x, p.z, p.a, p.d].every(Number.isFinite)).slice(0, 60).map(p => ({ k: p.k!, x: p.x!, z: p.z!, a: ((Math.round(p.a!) % 24) + 24) % 24, d: Math.min(2, Math.max(0, Math.round(p.d!))) })); }
+  return out;
+}
 const KEY = 'mareas-de-hierro/1';
 /** Lee una partida guardada o una copia. Lo que falte o no tenga sentido se queda como en una partida nueva; null si no es una partida. */
 export function parseSave(text: string | null): Save | null {
@@ -213,8 +229,9 @@ export function parseSave(text: string | null): Save | null {
       up: Object.fromEntries(UPGRADES.map(u => [u.id, int(r.up?.[u.id], 0, 0, topLevel(u))])) as Record<UpgradeId, number>, bestZone: int(r.bestZone, 0, 0, ZONES.length - 1), legend: int(r.legend, 0, 0, 500),
       won: r.won === true, seenIntro: r.seenIntro === true, queen, ports, port: int(r.port, -1, -1, ports.length - 1), seen: typeof r.seen === 'string' ? r.seen : '', rate: num(r.rate, 0),
       hull: fleet.includes(r.hull as number) ? (r.hull as number) : -1, fleet, recipes, mats, lords: whole(all(none(), r.lords)), notes: set(r.notes, q => typeof q === 'string' && q.length < 40).slice(0, 60) as string[],
+      rig: parseRig(r.rig),
       stats: all(b.stats, r.stats) as Save['stats'],
-      settings: { quality: int(s?.quality, b.settings.quality, 0, 2), volume: num(s?.volume, b.settings.volume, 0, 1), music: num(s?.music, b.settings.music, 0, 1), sens: num(s?.sens, 1, 0.2, 2), invertY: s?.invertY === true, dps: s?.dps !== false },
+      settings: { quality: int(s?.quality, b.settings.quality, 0, 2), volume: num(s?.volume, b.settings.volume, 0, 1), music: num(s?.music, b.settings.music, 0, 1), sens: num(s?.sens, 1, 0.2, 2), invertY: s?.invertY === true, dps: s?.dps !== false, auto: s?.auto !== false },
     };
   } catch { return null; }
 }

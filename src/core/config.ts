@@ -119,6 +119,36 @@ export const WEAPONS: Weapon[] = [
   { name: 'Artillería de 460 mm', desc: 'Torres triples. No hay coraza que valga.', cost: 6000000000000, minShip: 12, dmg: 42000, reload: 2.6, range: 275, speed: 150, shot: 'granada', spread: 0.006, look: 11, size: 2.2 },
 ];
 
+/** Tipos de pieza que se colocan a mano. Todas salen del arma comprada: suben con ella y solo cambian el reparto. */
+export type PieceId = 'serie' | 'ballesta' | 'catapulta' | 'fuego' | 'falconete';
+export interface PieceKind {
+  id: PieceId; name: string; desc: string;
+  /** Arma del arsenal con la que se desbloquea. */
+  from: number;
+  /** Multiplicadores sobre el arma comprada. */
+  dmg: number; reload: number; range: number; spread: number;
+  /** Radianes que cubre a cada lado de hacia donde mira. */
+  arc: number;
+  /** Tira por alto: ni los palos ni otras piezas le tapan el tiro. */
+  lob?: boolean;
+  /** Daño en llamas de más y metros a los que salpica la mitad del golpe. */
+  burn?: number; splash?: number;
+  /** Dibujo y proyectil propios; sin ellos, los del arma comprada. */
+  look?: number; shot?: ShotKind; size?: number;
+}
+export const PIECES: PieceKind[] = [
+  { id: 'serie', name: 'Pieza del arsenal', desc: 'El arma que tienes comprada. La única que cabe bajo cubierta.', from: 1, dmg: 1, reload: 1, range: 1, spread: 1, arc: 1.12 },
+  { id: 'ballesta', name: 'Ballesta pesada', desc: 'Pega menos, pero llega más lejos, no se desvía y recarga en un suspiro.', from: 3, dmg: 0.55, reload: 0.6, range: 1.15, spread: 0.5, arc: 1.3, look: 3, shot: 'lanza', size: 1.1 },
+  { id: 'catapulta', name: 'Catapulta', desc: 'Lenta y brutal. Tira por encima de todo y salpica a los barcos de al lado.', from: 4, dmg: 2.2, reload: 1.9, range: 0.9, spread: 1.3, arc: 0.6, lob: true, splash: 18, look: 4, shot: 'roca', size: 1.6 },
+  { id: 'fuego', name: 'Fuego griego', desc: 'De cerca y por alto. Lo que toca se queda ardiendo.', from: 5, dmg: 0.6, reload: 1, range: 0.7, spread: 1.1, arc: 0.9, lob: true, burn: 0.9, look: 4, shot: 'fuego', size: 1.2 },
+  { id: 'falconete', name: 'Pedrero', desc: 'Ligero y en horquilla: dispara a cualquier lado, con menos daño.', from: 6, dmg: 0.32, reload: 0.75, range: 0.8, spread: 1, arc: Math.PI, look: 5, shot: 'bala', size: 0.75 },
+];
+export const pieceOf = (id: PieceId) => PIECES.find(p => p.id === id)!;
+/** Pieza colocada: metros desde el centro del barco (z hacia proa) y rumbo en pasos de 15 grados (0 proa, 6 la banda de x positiva).
+ *  `d` es la cubierta: 0 al aire libre, 1 y 2 en las portas de abajo, donde x solo dice la banda. */
+export interface Piece { k: PieceId; x: number; z: number; a: number; d: number }
+export const STEP = Math.PI / 12;
+
 /** Oficio de cada puerto que funda el jugador: abre un taller propio que solo existe allí. */
 export type PortKind = 'dique' | 'polvorin' | 'lonja' | 'pilotos';
 export type Station = 'astillero' | 'arsenal' | 'veleria' | 'taberna' | 'cartografo' | PortKind;
@@ -140,7 +170,7 @@ export const STATIONS: { id: Station; name: string; line: string }[] = [
 ];
 export const isPort = (s: Station): s is PortKind => PORTS.some(p => p.id === s);
 
-export type UpgradeId = 'casco' | 'espolon' | 'carpintero' | 'piezas' | 'potencia' | 'cadencia' | 'alcance' | 'velas' | 'timon' | 'remos' | 'botin' | 'garfios' | 'punteria' | 'catalejo' | 'cartas' | 'bitacora' | 'maestria' | PortUpgradeId;
+export type UpgradeId = 'casco' | 'espolon' | 'carpintero' | 'piezas' | 'potencia' | 'cadencia' | 'alcance' | 'velas' | 'timon' | 'remos' | 'botin' | 'garfios' | 'punteria' | 'catalejo' | 'cartas' | 'bitacora' | 'artilleros' | 'maestria' | PortUpgradeId;
 export type PortUpgradeId = 'cuadernas' | 'bombas' | 'carena' | 'polvora' | 'mechas' | 'brea' | 'fletes' | 'seguros' | 'rutas' | 'virada' | 'senales' | 'coraje';
 export interface Upgrade {
   id: UpgradeId; station: Station; name: string; desc: string;
@@ -150,6 +180,8 @@ export interface Upgrade {
   /** Efecto legible en el nivel n. */
   fmt: (n: number) => string;
 }
+/** Parte de la cadencia que mantienen las piezas cuando nadie da la orden. */
+export const autoRate = (n: number) => (n > 0 ? 0.4 + (0.6 * (n - 1)) / 9 : 0);
 const pct = (x: number) => `${x >= 0 ? '+' : ''}${Math.round(x * 100)} %`;
 export const UPGRADES: Upgrade[] = [
   { id: 'casco', station: 'astillero', name: 'Forro del casco', desc: 'Tablas dobles y flejes de hierro.', base: 12, growth: 1.6, max: 52, perTier: 4, deep: 6, fmt: n => pct(1.13 ** n - 1) + ' vida' },
@@ -168,6 +200,7 @@ export const UPGRADES: Upgrade[] = [
   { id: 'catalejo', station: 'cartografo', name: 'Catalejo', desc: 'Marca barcos escondidos en la niebla.', base: 30, growth: 2.3, max: 8, perTier: 2, fmt: n => `${220 + n * 70} m` },
   { id: 'cartas', station: 'cartografo', name: 'Cartas náuticas', desc: 'Zarpa directamente desde mares más lejanos. Siempre hay a la venta uno más de los que conoces.', base: 40, growth: 6, max: 17, fmt: n => n === 0 ? 'solo la bahía' : `hasta ${ZONES[Math.min(n, ZONES.length - 1)].name}` },
   { id: 'bitacora', station: 'arsenal', name: 'Cuaderno del artillero', desc: 'Apunta el daño por segundo y te lo enseña en un gráfico mientras peleas.', base: 80, growth: 28, max: 3, fmt: n => ['sin cuaderno', 'gráfico de daño por segundo', 'separado por armas', 'con el daño que recibes'][Math.min(n, 3)] },
+  { id: 'artilleros', station: 'arsenal', name: 'Fuego a discreción', desc: 'Las piezas disparan solas a lo que tengan a tiro.', base: 260, growth: 3.3, max: 10, fmt: n => n ? `solas al ${Math.round(autoRate(n) * 100)} % de su ritmo` : 'a mano' },
   { id: 'maestria', station: 'taberna', name: 'Maestría', desc: 'La definitiva pega más y se carga antes. A ciertos niveles gana ventajas.', base: 70, growth: 2.35, max: 24, perTier: 2, fmt: n => pct(0.08 * n) + ' potencia' },
   { id: 'cuadernas', station: 'dique', name: 'Cuadernas dobles', desc: 'El casco encaja mejor cada golpe.', base: 900, growth: 3.1, max: 16, fmt: n => `−${Math.round((1 - 0.97 ** n) * 100)} % daño recibido` },
   { id: 'bombas', station: 'dique', name: 'Bombas de achique', desc: 'Cada barco que hundes te da un respiro.', base: 1200, growth: 4.6, max: 10, fmt: n => `${(1.5 * n).toFixed(1).replace('.', ',')} % vida por hundido` },

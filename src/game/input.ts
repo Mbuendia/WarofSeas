@@ -1,5 +1,5 @@
-export type Act = 'fire' | 'aim' | 'boost' | 'use' | 'home' | 'pause' | 'cruise' | 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'tabL' | 'tabR' | 'ult' | 'map' | 'dps';
-const KEYS: Record<string, Act[]> = { Space: ['boost'], KeyE: ['use'], KeyR: ['home'], Escape: ['pause', 'back'], KeyQ: ['cruise'], ArrowUp: ['up'], ArrowDown: ['down'], ArrowLeft: ['left'], ArrowRight: ['right'], KeyW: ['up'], KeyS: ['down'], KeyA: ['left'], KeyD: ['right'], Enter: ['ok'], Tab: ['tabR'], KeyF: ['ult'], KeyM: ['map'], KeyG: ['dps'] };
+export type Act = 'fire' | 'aim' | 'boost' | 'use' | 'home' | 'pause' | 'cruise' | 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'tabL' | 'tabR' | 'ult' | 'map' | 'dps' | 'auto';
+const KEYS: Record<string, Act[]> = { Space: ['boost'], KeyE: ['use'], KeyR: ['home'], Escape: ['pause', 'back'], KeyQ: ['cruise'], ArrowUp: ['up'], ArrowDown: ['down'], ArrowLeft: ['left'], ArrowRight: ['right'], KeyW: ['up'], KeyS: ['down'], KeyA: ['left'], KeyD: ['right'], Enter: ['ok'], Tab: ['tabR'], KeyF: ['ult'], KeyM: ['map'], KeyG: ['dps'], KeyT: ['auto'] };
 const PAD: Record<number, Act[]> = { 0: ['ok', 'use'], 1: ['back'], 2: ['boost'], 3: ['home'], 4: ['tabL', 'ult'], 5: ['tabR', 'cruise'], 6: ['aim'], 7: ['fire'], 9: ['pause'], 10: ['boost'], 12: ['up'], 13: ['down'], 14: ['left'], 15: ['right'], 8: ['map'] };
 export type Device = 'kb' | 'pad' | 'touch';
 /** Móvil o tableta: el dedo es el puntero principal. */
