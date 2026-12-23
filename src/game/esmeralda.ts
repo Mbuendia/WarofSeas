@@ -23,6 +23,8 @@ const FAR = 330, OMEN = 6;
 const RETRATO = 4, ESCENA = 11.2 + RETRATO;
 /** Focos del retrato: color, fuerza y sitio respecto al capitán. */
 const RETRATISTA: [string, number, number, number, number][] = [['#fff0de', 34, -2.6, 3.9, 3.5], ['#46ffb4', 55, 2.7, 3.2, -2.3], ['#a8ccff', 75, -2.6, 4.2, -2.6], ['#a9cbe0', 20, 2.6, 1.6, 3]];
+/** Lo que se oye en la escena además de la música: segundo, sonido, fuerza y tono. */
+const RUIDOS: [number, string, number, number][] = [[2.6, 'gemido', 1.6, 0.8], [3.9, 'grito', 0.95, 1.05], [5.1, 'llamarada', 0.9, 0.8], [6, 'crujido', 1.5, 0.6], [7.5, 'crujido', 1.2, 0.75]];
 type Phase = 'nada' | 'presagio' | 'acecho' | 'ida';
 interface Bot { m: THREE.Mesh; x: number; z: number; t: number }
 
@@ -50,12 +52,14 @@ export class Aparicion {
     const g = this.g, p = g.player, k = this.kind(), e = g.spawn(true, k, w.set(this.at[0], 0, this.at[1]).clone()); if (!e) { this.end(); return; } appeared(g.save, ...this.at); g.persist(); this.v = g.boss = e; e.hp = e.hpMax = k.hp; const a = Math.atan2(p.pos.x - e.pos.x, p.pos.z - e.pos.z); e.body.place(e.pos.x, e.pos.z, a - 0.5); e.deep = 46; this.under = 1; this.plunge = -1; this.left = SURVIVE; this.phase = 'acecho'; this.t = 0; this.volley = 13 + RETRATO; this.side = R() < 0.5 ? 1 : -1; this.bearing = 0;
     g.audio.banda('acecho', OMEN); if (g.sim) return; const far = p.L * 0.9 + 14, y0 = Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z), B = bridge(EMERALD), da = p.body.yaw - y0, ancho = 5 + (p.L * Math.abs(Math.sin(da))) / 2 + p.B * 1.1 * Math.abs(Math.cos(da)); // `ancho`: lo que se aparta la cámara para que tus velas no tapen el horizonte
     // de la luna al horizonte, a lo largo de las antorchas y al fin su capitán
+    const cap = e.view.capitan!; let oye = 0, posa = false; cap.alCerrar = () => { if (this.foco > 0) g.audio.play('pinza', null, 0.55); };
     g.play({ dur: ESCENA, cam: (t, P0, T0) => {
+      for (; t >= RUIDOS[oye]?.[0]; oye++) g.audio.play(RUIDOS[oye][1], null, RUIDOS[oye][2], RUIDOS[oye][3]);
       if (t < 5) { const q = smooth(1, 3.5, t), el = lerp(0.78, 0.035, q), s = Math.sin(y0), c = Math.cos(y0); P0.set(p.pos.x - s * far + c * ancho, 5 + p.d.F + p.L * 0.12, p.pos.z - c * far - s * ancho); T0.set(P0.x + s * 100 * Math.cos(el), P0.y + Math.sin(el) * 100, P0.z + c * 100 * Math.cos(el)); return lerp(56, 26, smooth(2.6, 5, t)); }
       if (t < 8.4) { const q = (t - 5) / 3.4; e.world(v.set(27, 13 - q * 2, lerp(44, 4, q)), P0); e.world(v.set(2, 11, lerp(20, -16, q)), T0); P0.y = Math.max(P0.y, 3); return 48; }
-      // sube desde la pinza hasta la cara y se le acerca
-      const s = t - 8.4, q = smooth(0.2, 6.2, s), a = lerp(0.8, 0.14, q), D = lerp(5.6, 3, q); this.foco = smooth(0, 0.6, s); e.view.capitan!.furia = smooth(0.3, 1.6, s) * (1 - smooth(4, 6, s)); e.world(v.set(B[0] + Math.sin(a) * D, B[1] + lerp(2.5, 2.9, q), B[2] + Math.cos(a) * D), P0); e.world(v.set(B[0] + lerp(0.25, 0, q), B[1] + lerp(1.75, 2.8, smooth(0.6, 4.6, s)), B[2]), T0); return lerp(42, 34, q);
-    }, end: () => { g.audio.banda('acecho', OMEN + ESCENA); this.foco = 0; e.view.capitan!.furia = 0; g.ui.zone(k.name, crowned(g.save) ? 'Davy Jonás quiere su barco de vuelta' : 'Davy Jonás no hace prisioneros. Aguanta hasta que se canse'); g.yaw = Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z); } });
+      // sube desde la pinza, que se cierra con el segundo golpe de la música, hasta la cara y se le acerca
+      const s = t - 8.4, q = smooth(0.2, 6.2, s), a = lerp(0.8, 0.14, q), D = lerp(5.6, 3, q); if (!posa) { posa = true; cap.chasca(1.4); } this.foco = smooth(0, 0.6, s); cap.furia = smooth(0.3, 1.6, s) * (1 - smooth(4, 6, s)); e.world(v.set(B[0] + Math.sin(a) * D, B[1] + lerp(2.5, 2.9, q), B[2] + Math.cos(a) * D), P0); e.world(v.set(B[0] + lerp(0.25, 0, q), B[1] + lerp(1.75, 2.8, smooth(0.6, 4.6, s)), B[2]), T0); return lerp(42, 34, q);
+    }, end: () => { g.audio.banda('acecho', OMEN + ESCENA); this.foco = 0; cap.furia = 0; g.ui.zone(k.name, crowned(g.save) ? 'Davy Jonás quiere su barco de vuelta' : 'Davy Jonás no hace prisioneros. Aguanta hasta que se canse'); g.yaw = Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z); } });
   }
   /** Se acaba el encuentro sin premio: volverá otro día y en otro sitio. */
   fail(why: 'muerte' | 'puerto') { if (!this.on) return; if (why === 'puerto') this.g.ui.toast('La Esmeralda Negra se hunde en la bruma. Volverá'); this.end(); }

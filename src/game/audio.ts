@@ -53,6 +53,7 @@ export class Audio2 {
       case 'misil': this.burst(t, 1.5, 420 * r, 3200, 'bandpass', 0.8, 0.8, o, 0.4); this.burst(t, 0.5, 900 * r, 90, 'lowpass', 0.7, 0.9, o); break;
       case 'arpon': this.tone(t, 0.22, 210 * r, 60, 'sawtooth', 0.4, o); this.burst(t, 0.5, 900 * r, 3600, 'bandpass', 1.6, 0.5, o); this.tone(t, 0.7, 880 * r, 300 * r, 'sine', 0.09, o, 0.05); break;
       case 'cadena': for (let i = 0; i < 9; i++) { const q = t + i * 0.045 + Math.random() * 0.03; this.burst(q, 0.05, (3200 + Math.random() * 2600) * r, 1800, 'bandpass', 7, 0.5, o); this.tone(q, 0.07, (1500 + Math.random() * 900) * r, 1300 * r, 'triangle', 0.07, o); } break;
+      case 'pinza': this.burst(t, 0.04, 2600 * r, 1100, 'bandpass', 3, 1.3, o); this.tone(t, 0.06, 540 * r, 180, 'triangle', 0.7, o); this.burst(t + 0.05, 0.12, 1500 * r, 500, 'bandpass', 4, 0.6, o); break;
       case 'gemido': for (const [q, d] of [[62, 0], [65.5, 0.2], [93, 0.5]]) this.tone(t + d, 3.4 - d, q * r * 1.25, q * r * 0.72, 'sawtooth', 0.17, o, 1.1); this.burst(t, 3.2, 300 * r, 130, 'bandpass', 5, 0.7, o, 0.5); break;
       case 'grito': this.scream(t, r, o); break;
       case 'cohete': this.burst(t, 0.9, 700, 2800, 'bandpass', 3, 0.22, o); break;

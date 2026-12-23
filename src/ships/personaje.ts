@@ -48,5 +48,7 @@ export class Personaje {
     const t = this.t, S = Math.sin, G = GOZNE_JACK; this.vuelta = clamp(this.vuelta, -0.4, 0.4); this.cuerpo.rotation.set(S(t * 0.83) * 0.014, this.vuelta, S(t * 0.61) * 0.026); this.hueso(H.cabeza, G.cabeza, 0.02 - this.pit * 0.6 + S(t * 0.97) * 0.035, this.yaw * 0.9 + S(t * 0.53) * 0.08, S(t * 0.37) * 0.05 - S(t * 0.61) * 0.05);
     this.hueso(H.mano, G.mano, S(t * 1.3) * 0.07 + S(t * 2.9) * 0.02, S(t * 0.9) * 0.09, S(t * 1.1 + 1) * 0.06); this.hueso(H.brazo, G.brazo, S(t * 0.7 + 2) * 0.035, S(t * 0.5) * 0.05, S(t * 0.6) * 0.03); if ((this.chas -= dt) <= 0) { this.chas = 0.5 + Math.random() * 2.2; this.alza = (Math.random() - 0.5) * 1.1; } this.abre = damp(this.abre, this.alza, 16, dt); this.hueso(H.pinza, G.pajaro, S(t * 0.4) * 0.04, this.abre, 0);
   }
+  /** Abre la pinza dentro de `s` segundos; la cierra uno después, o antes si está furioso. */
+  chasca(s: number) { this.chas = s; }
   dispose() { this.fin = true; this.root.removeFromParent(); this.mat.dispose(); this.prof.dispose(); }
 }

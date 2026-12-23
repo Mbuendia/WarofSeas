@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { MATS, SHIPS, TORTUGA } from '../core/config';
 import { EMERALD, claim, crowned, hunting, lacks, redeemable } from '../core/esmeralda';
 import { lerp, smooth, wrapPi } from '../render/shared';
-import { waterH } from '../render/water';
 import { warm } from '../ships/forge';
 import { Personaje } from '../ships/personaje';
 import type { V3 } from '../ships/pieces';
@@ -48,7 +47,8 @@ export class Tortuga {
     g.play({ dur: DUR, cam: (t, P0, T0) => {
       const l = (a: V3, b: V3, q: number): V3 => [lerp(a[0], b[0], q), lerp(a[1], b[1], q), lerp(a[2], b[2], q)];
       if (t < 3.4) { const q = smooth(0, 3.4, t); this.at(l([JACK[0] + 1.5, 3.55, JACK[2] + 2.9], [JACK[0] + 0.95, 3.5, JACK[2] + 1.9], q), P0); this.at([JACK[0] + 0.02, 3.42, JACK[2]], T0); return 40; }
-      if (t < 9.4) { const q = (t - 3.4) / 6; this.at(l([RISE[0] + 74, 3.4, RISE[2] - 44], [RISE[0] + 64, 5, RISE[2] - 30], q), P0); this.at([RISE[0], lerp(5, 17, smooth(0.15, 0.9, q)), RISE[2]], T0); P0.y = Math.max(P0.y, waterH(P0.x, P0.z, 0) + 1.4); return 52; }
+      // por encima del hombro de Jack: desde el muelle tu barco nunca se mete en medio, por grande que sea
+      if (t < 9.4) { const q = (t - 3.4) / 6; this.at(l([JACK[0] + 0.85, 3.5, JACK[2] - 3.9], [JACK[0] + 0.6, 3.65, JACK[2] - 3.2], q), P0); this.at([RISE[0], lerp(5, 17, smooth(0.15, 0.9, q)), RISE[2]], T0); return 52; }
       if (t < 12.6) { const q = (t - 9.4) / 3.2; e.world(v.set(17 - q * 3, 9 + q * 3, lerp(52, 24, q)), P0); e.world(v.set(0, 8 + q * 3, lerp(34, 2, q)), T0); return 46; }
       const q = smooth(12.6, DUR, t); e.world(v.set(lerp(50, 66, q), lerp(6, 11, q), lerp(50, 62, q)), P0); e.world(v.set(0, 20, 0), T0); P0.y = Math.max(P0.y, 3); g.sky.omenAz = Math.atan2(T0.x - P0.x, T0.z - P0.z) - 0.33; return 50;
     }, end: () => this.board() });
@@ -65,7 +65,7 @@ export class Tortuga {
   cam(P0: THREE.Vector3, T0: THREE.Vector3) { const t = this.g.t; this.at([JACK[0] + 0.85 + Math.sin(t * 0.13) * 0.18, 3.52 + Math.sin(t * 0.17) * 0.05, JACK[2] + 2.75], P0); this.at([JACK[0] + 0.05, 3.2, JACK[2]], T0); }
   walls(w: Vessel, push: (nx: number, nz: number, d: number) => void) { const I = this.isle, y = w.body.yaw, r = w.B / 2, o = v.clone(); for (const k of [-0.44, 0, 0.44]) { const l = I.toLocal(o.set(w.pos.x + Math.sin(y) * w.L * k, 0, w.pos.z + Math.cos(y) * w.L * k)); for (const [x0, x1, z1] of [[-4.6, 2.6, 141], [-31, 2.6, 106], [2.6, 46, 102]]) { const a = l.x - (x0 - r), b = x1 + r - l.x, c = z1 + 0.5 - l.z; if (a <= 0 || b <= 0 || c <= 0 || l.z < 60) continue; const m = Math.min(a, b, c), n = o.set(m === a ? -1 : m === b ? 1 : 0, 0, m === c ? 1 : 0).transformDirection(I.root.matrixWorld); push(n.x, n.z, m); break; } } }
   ambience(dt: number, c: THREE.Vector3, lights: THREE.PointLight[], lum: number): boolean {
-    const I = this.isle, D = this.dist(c.x, c.z), g = this.g; I.root.visible = D < 2300; if (D < 1100 && !this.jack && !g.sim && g.modelo('vencejo')) { const j = (this.jack = new Personaje('vencejo', JACK)); j.root.rotation.y = 0.15; I.root.add(j.root); } this.jack?.update(dt, c); if (D > 420) return false; if ((this.smokeT -= dt) <= 0) { this.smokeT = 0.4; for (const s of I.smokes) if (R() < 0.6) { const q = I.toWorld(s); g.fx.chimney([q.x, q.y, q.z]); } }
+    const I = this.isle, D = this.dist(c.x, c.z), g = this.g; I.root.visible = D < 2300; if (D < 1100 && !this.jack && !g.sim && g.modelo('vencejo')) { const j = (this.jack = new Personaje('vencejo', JACK)); j.root.rotation.y = 0.15; I.root.add(j.root); } this.jack?.update(dt, this.ship && this.t > 3.4 ? this.ship.pos : c); if (D > 420) return false; if ((this.smokeT -= dt) <= 0) { this.smokeT = 0.4; for (const s of I.smokes) if (R() < 0.6) { const q = I.toWorld(s); g.fx.chimney([q.x, q.y, q.z]); } }
     const F = I.fires.map(f => I.toWorld(f)).sort((a, b) => a.distanceToSquared(c) - b.distanceToSquared(c)); if (!g.sim) for (let i = 0; i < 2; i++) { const f = I.fires[Math.floor(R() * I.fires.length)]; if (f[1] < 1.8 + 3 || f[0] > 160) g.fx.flame(I.toWorld(f), f[0] > 160 ? 2.4 : 0.5); if (R() < 0.2) g.fx.add(P.chispa, I.toWorld(f), (R() - 0.5) * 2, 2 + R() * 2, (R() - 0.5) * 2, 0.7, 0.07, 0.02, 1, 0.6, 0.2, 0.8); }
     lights.forEach((l, i) => { if (F[i]) { l.position.copy(F[i]); l.intensity = lum * 1.7; } });
     if (g.mode === 'tortuga' && (!this.ship || this.t < 3.4)) RETRATISTA.forEach(([color, i, x, y, z], k) => { const l = lights[lights.length - 1 - k]; l.color.set(color); l.intensity = i * g.sky.night; this.at([JACK[0] + x, JACK[1] + y, JACK[2] + z], l.position); }); return true;
