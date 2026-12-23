@@ -14,6 +14,8 @@ export const U = {
   uFogD: { value: 1 / 330 },
   uFarD: { value: 1 / 2100 },
   uMistH: { value: 34 },
+  /** Color propio de cada mar: tiñe la bruma y el cielo. */
+  uTint: { value: new THREE.Color(1, 1, 1) },
   uWind: { value: new THREE.Vector3(0.6, 0, 0.8) },
   uMats: { value: null as THREE.Texture | null },
 };
@@ -30,12 +32,12 @@ vec2 skyUV(vec3 d){ return vec2(atan(d.z,d.x)*.15915494+.5, sqrt(clamp(asin(clam
 #endif
 `;
 export const GLSL_FOG = /* glsl */`
-uniform sampler2D uSkyFog; uniform float uFogD,uFarD,uMistH; uniform vec3 uSunDir,uSunCol;
+uniform sampler2D uSkyFog; uniform float uFogD,uFarD,uMistH; uniform vec3 uSunDir,uSunCol,uTint;
 vec3 fogCol(vec3 d){
   vec3 s=normalize(vec3(d.x,max(d.y,0.)*.7+.03,d.z));
   vec3 c=textureLod(uSkyFog,skyUV(s),0.).rgb;
   float m=max(dot(d,uSunDir),0.);
-  return c*vec3(.93,.92,1.06)+uSunCol*(pow(m,20.)*.035+pow(m,4.)*.012);
+  return (c*vec3(.93,.92,1.06)+uSunCol*(pow(m,20.)*.035+pow(m,4.)*.012))*uTint;
 }
 float fogAmt(vec3 a,vec3 b){
   vec3 r=b-a; float L=length(r);
@@ -50,7 +52,7 @@ float fogAmt(vec3 a,vec3 b){
 }
 vec3 applyFog(vec3 c,vec3 w){ vec3 d=normalize(w-cameraPosition); return mix(c,fogCol(d),fogAmt(cameraPosition,w)); }
 `;
-export const FOG_U = () => ({ uSkyFog: U.uSkyFog, uFogD: U.uFogD, uFarD: U.uFarD, uMistH: U.uMistH, uSunDir: U.uSunDir, uSunCol: U.uSunCol });
+export const FOG_U = () => ({ uSkyFog: U.uSkyFog, uFogD: U.uFogD, uFarD: U.uFarD, uMistH: U.uMistH, uTint: U.uTint, uSunDir: U.uSunDir, uSunCol: U.uSunCol });
 
 /** Pasada a pantalla completa. */
 const fsGeo = new THREE.BufferGeometry();

@@ -1,8 +1,10 @@
 /** Carta de marear: qué trozos del mar has visto ya. Una rejilla de bits que cabe en la partida guardada. */
-export const CN = 216, CS = 120, CH = (CN * CS) / 2;
+export const CN = 408, CS = 120, CH = (CN * CS) / 2;
+/** Lado de la carta antes de que hubiera mares más allá de la calavera: las guardadas así se recolocan al leerlas. */
+const OLD = 216;
 export class Chart {
   bits = new Uint8Array(Math.ceil((CN * CN) / 8)); /** Cambia cada vez que se descubre algo. */ ver = 0; n = 0; private dirty = false; private txt = '';
-  constructor(s = '') { if (s) try { const b = atob(s); for (let i = 0; i < Math.min(b.length, this.bits.length); i++) this.bits[i] = b.charCodeAt(i); this.txt = s; for (const v of this.bits) for (let k = v; k; k &= k - 1) this.n++; } catch { /* carta ilegible: se empieza en blanco */ } }
+  constructor(s = '') { if (s) try { const b = atob(s); if (b.length === (OLD * OLD) / 8) { const o = (CN - OLD) / 2; for (let k = 0; k < OLD * OLD; k++) if (b.charCodeAt(k >> 3) >> (k & 7) & 1) { const q = (Math.floor(k / OLD) + o) * CN + (k % OLD) + o; this.bits[q >> 3] |= 1 << (q & 7); } this.dirty = true; } else { for (let i = 0; i < Math.min(b.length, this.bits.length); i++) this.bits[i] = b.charCodeAt(i); this.txt = s; } for (const v of this.bits) for (let k = v; k; k &= k - 1) this.n++; } catch { /* carta ilegible: se empieza en blanco */ } }
   private get(i: number, j: number) { if (i < 0 || j < 0 || i >= CN || j >= CN) return false; const k = j * CN + i; return (this.bits[k >> 3] >> (k & 7) & 1) === 1; }
   has(x: number, z: number) { return this.get(Math.floor((x + CH) / CS), Math.floor((z + CH) / CS)); }
   cell(i: number, j: number) { return this.get(i, j); }
