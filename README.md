@@ -11,6 +11,10 @@ Se juega en el ordenador y en el móvil, en horizontal. Es el prototipo de un ju
 ## Qué tiene
 
 - **13 barcos**, de la barca de remos al Leviatán, generados pieza a pieza. Cada barco y cada mejora se ve construir.
+- **8 barcos de receta**, con sus propias ventajas: del jabeque al crucero lanzamisiles, y uno que solo aparece si das con un secreto.
+- **Cinco rangos** (común, raro, épico, legendario y mítico) para todos los barcos y recetas.
+- **Isla de los Maestros.** Desembarcas y llamas a las casas: cada maestro guarda una receta y pide algo a cambio.
+- **Señores del mar.** Al hundir barcos en ciertos mares sale su jefe, que suelta el material con el que se construyen los barcos de receta.
 - **18 mares**, de la Bahía de Origen al Fin del Mundo. Los seis últimos se abren al hundir a la Reina Negra, y cada uno trae su bruma, sus barcos y más niveles de casco, espolón, potencia y botín.
 - **Armamento a tu gusto.** En el arsenal, «Colocar las armas» enseña el barco desde arriba: cada pieza se arrastra a donde quieras y se gira hacia proa, popa o los costados. Cañones, ballestas pesadas, catapultas, fuego griego y pedreros se pueden mezclar, y una rosa marca cuánto daño hace el barco hacia cada lado.
 - **Fuego a discreción**, una mejora para que las piezas disparen solas a lo que tengan a tiro.
@@ -44,6 +48,7 @@ Se juega en el ordenador y en el móvil, en horizontal. Es el prototipo de un ju
 | Volver a puerto (mantener) | R | Y |
 | Mantener el rumbo a toda vela | Q | RB |
 | Fuego a discreción sí o no | T | En la pausa |
+| Sumergirse o salir a flote (si el barco puede) | C | Stick derecho pulsado |
 | Pausa | Esc | Menú |
 
 En el móvil se juega en horizontal. El pulgar izquierdo rema y vira, arrastrar por el mar mueve la cámara, y a la derecha están disparar, boga y la definitiva (el escudo). Con el móvil en vertical, el juego se para y pide que lo gires.

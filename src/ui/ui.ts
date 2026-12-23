@@ -97,8 +97,12 @@ export class Ui {
   }
   // ---------- isla de los maestros ----------
   private drawVilla() { const g = this.g, V = g.villa, el = $('#p-villa'); el.classList.toggle('abierta', !!V.spot); $('#casas').innerHTML = V.spot ? '' : casas(g.save); $('#vecino').innerHTML = V.spot ? vecino(g.save, V.spot, g.save.faction ?? 'noruega') : ''; this.panels(); this.placeVilla(); setTimeout(() => this.focusFirst(), 60); }
-  /** Cada botón sigue a su casa por la pantalla. */
-  private placeVilla() { const g = this.g, W = innerWidth, H = innerHeight; document.querySelectorAll<HTMLElement>('#casas .casa').forEach(e => { const p = this.vp.copy(g.villa.isle.spots[e.dataset.v as SpotId]).project(g.cam); e.style.transform = `translate(${((p.x * 0.5 + 0.5) * W).toFixed(1)}px,${((0.5 - p.y * 0.5) * H).toFixed(1)}px) translate(-50%,-100%)`; }); }
+  /** Cada botón sigue a su casa por la pantalla; si dos se pisan, se apartan lo justo. */
+  private placeVilla() {
+    const g = this.g, W = innerWidth, H = innerHeight, L = [...document.querySelectorAll<HTMLElement>('#casas .casa')].map(e => { const p = this.vp.copy(g.villa.isle.spots[e.dataset.v as SpotId]).project(g.cam), h = e.offsetHeight; return { e, w: e.offsetWidth, h, x: (p.x * 0.5 + 0.5) * W, y: (0.5 - p.y * 0.5) * H - h / 2 }; });
+    for (let n = 0; n < 4; n++) for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j], dx = (a.w + b.w) / 2 + 6 - Math.abs(a.x - b.x), dy = (a.h + b.h) / 2 + 4 - Math.abs(a.y - b.y); if (dx <= 0 || dy <= 0) continue; if (dx < dy * 2) { const s = (a.x < b.x ? -dx : dx) / 2; a.x += s; b.x -= s; } else { const s = (a.y < b.y ? -dy : dy) / 2; a.y += s; b.y -= s; } }
+    for (const q of L) q.e.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px) translate(-50%,-50%)`;
+  }
   private vp = new Vector3();
   // ---------- pausa ----------
   /** El juego se para con la pausa, con una hoja abierta en la mar o con el móvil en vertical. */
