@@ -15,7 +15,7 @@ export const shipName = (s: Save, i: number) => (revealed(s, i) ? SHIPS[i].name 
 
 /** Materiales de una receta, cada uno con su sitio. En la carta, cada fila lleva a él. */
 export function materiales(s: Save, i: number, link = false): string {
-  return `<ul class="mats">${wants(s, i).map(w => { const m = MATS.find(q => q.id === w.id)!, ok = w.have >= w.need, spots = matSpots(s, w.id), go = link && !ok && spots.some(p => p.x !== undefined || p.zone !== undefined), k = MARKETS.find(q => q.id === w.id), t = `${gema(w.id)}<b>${m.name}</b><em class="num">${Math.min(w.have, 99)}/${w.need}</em><span>${ok ? 'Ya lo tienes' : spots.map(p => p.text).join('. ') + (k ? `. ${fmt(matCost(s, k))} de oro cada uno` : '')}</span>`; return `<li class="${ok ? 'si' : ''}">${go ? `<button data-do="sitio" data-v="${w.id}" data-nav>${t}</button>` : `<div>${t}</div>`}</li>`; }).join('')}</ul>`;
+  return `<ul class="mats">${wants(s, i).map(w => { const m = MATS.find(q => q.id === w.id)!, ok = w.have >= w.need, spots = matSpots(s, w.id), go = link && !ok && spots.some(p => p.x !== undefined || p.zone !== undefined), k = MARKETS.find(q => q.id === w.id), t = `${gema(w.id)}<b>${m.name}</b><em class="num">${Math.min(w.have, 99)}/${w.need}</em><span>${ok ? 'Ya lo tienes' : [...new Set(spots.map(p => p.text))].join('. ') + (k ? `. ${fmt(matCost(s, k))} de oro cada uno` : '')}</span>`; return `<li class="${ok ? 'si' : ''}">${go ? `<button data-do="sitio" data-v="${w.id}" data-nav>${t}</button>` : `<div>${t}</div>`}</li>`; }).join('')}</ul>`;
 }
 /** Ficha del barco elegido. `far` = estás en un puerto tuyo y no en casa. */
 function ficha(s: Save, f: FactionId, i: number, far: boolean): string {
