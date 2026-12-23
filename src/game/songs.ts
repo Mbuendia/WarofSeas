@@ -5,10 +5,10 @@ export const CANCIONES: Cancion[] = [
   { id: 'mareas-de-hierro', title: 'Mareas de hierro' },
   { id: 'el-pez-de-hierro', title: 'El pez de hierro' },
   { id: 'fuego-por-babor', title: 'Fuego por babor' },
-  { id: 'ron-polvora-y-sal', title: 'Ron, pólvora y sal' },
+  { id: 'gaitas-y-canones', title: 'Gaitas y cañones' },
   { id: 'nadie-lo-vio-pasar', title: 'Nadie lo vio pasar' },
   { id: 'la-reina-negra', title: 'La Reina Negra' },
-  { id: 'la-ballena-de-metal', title: 'La ballena de metal' },
+  { id: 'al-abordaje', title: 'Al abordaje' },
 ];
 /** Lo que se usa de un <audio>; en las pruebas se cambia por uno de mentira. */
 export type Reproductor = Pick<HTMLAudioElement, 'src' | 'volume' | 'paused' | 'play' | 'pause' | 'addEventListener'>;

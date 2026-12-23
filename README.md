@@ -24,7 +24,7 @@ Se juega en el ordenador y en el móvil, en horizontal. Es el prototipo de un ju
 - **Puertos propios.** Fundas hasta cuatro en las islas que descubres. Cada oficio (dique seco, polvorín, lonja, escuela de pilotos) da mejoras que no hay en casa.
 - **Carta de marear** que se dibuja con lo que vas descubriendo.
 - **Cuaderno del artillero**, una mejora que enseña el daño por segundo en directo y el del viaje entero.
-- **Canciones piratas** cantadas por un pirata y el coro de la tripulación, que suenan en bucle: saloma, vals, punk celta, rumba, swing, metal y cumbia. En la pausa se cambia de canción o se quitan las voces.
+- **Canciones piratas** cantadas por un pirata y el coro de la tripulación, que suenan en bucle: saloma, vals, punk celta, marcha de gaitas, swing, metal y ska. En la pausa se cambia de canción o se quitan las voces.
 - **Música propia** de taberna y de alta mar, que cambia en combate. Se sintetiza en el navegador y suena cuando no hay canciones.
 - **Galería** para ver todos los barcos: con cualquier bandera, navegando, disparando o hundiéndose.
 
