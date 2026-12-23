@@ -160,6 +160,8 @@ export const sailLook = (lv: number) => (lv >= 7 ? 2 : lv >= 3 ? 1 : 0);
 export interface EnemyKind {
   name: string; cls: number; weapon: number; guns: number; age: number; faction: FactionId;
   hp: number; dmg: number; speed: number; range: number; behave: 'huye' | 'andanada' | 'embiste'; gold: number; scale?: number;
+  /** Multiplica su daño contra otros barcos de la IA. */
+  clash?: number;
 }
 /** Oro por punto de daño: el mando único para acelerar o frenar toda la partida. */
 export const GOLD_RATE = 2;
@@ -251,6 +253,14 @@ ZONES.forEach((z, i) => z.kinds.forEach(([k]) => { k.dmg *= DANGER[i]; k.hp = Ma
 /** Vida de la Reina Negra según la potencia con la que llegas: el duelo dura cerca de un minuto. */
 export const bossHp = (dps: number) => Math.min(BOSS.hp * 5, Math.max(BOSS.hp, dps * 34));
 export const BOSS: EnemyKind = { ...E('La Reina Negra', 12, 13, 26, 0.3, 'pirata', 6e11, 8000000, 17.5, 270, 'andanada', 2), scale: 1.1 };
+
+/** Segundos de fuego certero que aguanta un barco medio frente a otro de su mar: el mando único de lo que duran las batallas entre barcos de la IA. */
+export const CLASH = 30;
+ZONES.forEach(z => { const K = z.kinds.map(q => q[0]), A = K.filter(k => k.weapon && k.behave !== 'huye'), avg = (L: number[]) => L.reduce((a, b) => a + b, 0) / Math.max(1, L.length), hp = avg(K.map(k => k.hp)), dps = avg(A.map(k => (k.dmg * k.guns) / (WEAPONS[k.weapon].reload * 1.7))); A.forEach(k => (k.clash = hp / dps / CLASH)); });
+/** Parte del botín flotante que deja un barco hundido por otro: el que llega primero se lo lleva. */
+export const WRECK_LOOT = 0.5;
+/** ¿Ataca `a` a `b`? Pelean bandos distintos y también las bandas piratas entre sí. El que huye no ataca a nadie y con la Reina Negra no se mete ninguno. */
+export const preys = (a: EnemyKind, b: EnemyKind) => a.behave !== 'huye' && a.name !== BOSS.name && b.name !== BOSS.name && (a.faction !== b.faction || (a.faction === 'pirata' && a.name !== b.name));
 
 /** La isla de los piratas: rumbo fijo desde casa. */
 export const PIRATE_ISLAND = { x: 4860, z: 9990, r: 210 };

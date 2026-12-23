@@ -13,6 +13,7 @@ Se juega en el ordenador y en el móvil, en horizontal. Es el prototipo de un ju
 - **13 barcos**, de la barca de remos al Leviatán, generados pieza a pieza. Cada barco y cada mejora se ve construir.
 - **18 mares**, de la Bahía de Origen al Fin del Mundo. Los seis últimos se abren al hundir a la Reina Negra, y cada uno trae su bruma, sus barcos y más niveles de casco, espolón, potencia y botín.
 - **Mar con oleaje físico.** Los barcos flotan sobre las olas de verdad y los cascos se rompen por donde les das.
+- **Batallas ajenas.** Los barcos de otros bandos pelean entre ellos y con los mercantes. Un aspa junto a su barra de vida lo señala, y el botín que dejan flotando es del primero que llegue.
 - **6 bandos**, cada uno con sus ventajas y una habilidad definitiva que mejora con la maestría.
 - **Puertos propios.** Fundas hasta cuatro en las islas que descubres. Cada oficio (dique seco, polvorín, lonja, escuela de pilotos) da mejoras que no hay en casa.
 - **Carta de marear** que se dibuja con lo que vas descubriendo.
@@ -53,7 +54,7 @@ Hace falta un navegador con WebGL2. La partida se guarda sola en el navegador. E
 npm install
 npm run dev      # http://127.0.0.1:5199
 npm run check    # tipos
-npm run test     # economía, flotación, cámara y música
+npm run test     # economía, flotación, cámara, música y batallas
 npm run build    # genera dist/index.html, un solo archivo que se abre con doble clic
 ```
 
@@ -67,7 +68,7 @@ Con `http://localhost:5199/?dev`, la tecla O da oro y `G.bot.on = true` en la co
 | `src/render`, `src/world` | Mar, cielo, niebla, islas y puertos | Se rehace con URP |
 | `src/ui` | Libro del puerto, carta, gráfico y HUD | Se rehace con UI Toolkit |
 
-El equilibrio se toca con tres números de `src/core/config.ts`: `GOLD_RATE` (ritmo de toda la partida), `ENEMY_DMG` (daño enemigo en general) y `DANGER` (daño extra de cada mar).
+El equilibrio se toca con cuatro números de `src/core/config.ts`: `GOLD_RATE` (ritmo de toda la partida), `ENEMY_DMG` (daño enemigo en general), `DANGER` (daño extra de cada mar) y `CLASH` (lo que duran las batallas entre barcos de la IA).
 
 ## Hecho con
 

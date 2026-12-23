@@ -15,7 +15,7 @@ interface Half { view: ShipView; body: Body }
 export class Vessel {
   view: ShipView; body: Body; hp: number; hpMax: number; reloadT = [0, 0]; queue: { t: number; slot: Slot; aim: THREE.Vector3 }[] = []; burn = 0; burnDps = 0; burnAcc = 0; burnMine = false; sinkT = -1; halves: Half[] = []; dead = false; lastHit = -99; ramT = 0; sinceHit = 99; row = 0; furl = 0; steer = 0; boost = 1; splitZ = 0; fireAt: THREE.Vector3[] = [];
   // IA
-  ai = { mode: 'ronda' as 'ronda' | 'combate' | 'huida', wander: R() * 6.28, t: 0, stun: 0, side: R() < 0.5 ? 1 : -1, seen: 0 }; scale: number; smoke = 0;
+  ai = { mode: 'ronda' as 'ronda' | 'combate' | 'huida', wander: R() * 6.28, t: 0, stun: 0, side: R() < 0.5 ? 1 : -1, seen: R(), /** Barco de la IA con el que pelea o del que huye; null = va contigo. */ foe: null as Vessel | null }; scale: number; smoke = 0;
   constructor(public spec: Spec, scene: THREE.Object3D, hp: number, public kind: EnemyKind | null) { this.view = new ShipView(spec); this.scale = kind?.scale ?? 1; this.view.scale = this.scale; this.body = new Body(this.view.b.hull); this.hp = this.hpMax = hp; scene.add(this.view.root); }
   get d() { return this.view.b.hull.d; } get L() { return this.d.L * this.scale; } get B() { return this.d.B * this.scale; } get alive() { return this.sinkT < 0 && !this.dead; }
   get pos() { return this.body.pos; }
