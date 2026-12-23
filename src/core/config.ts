@@ -41,7 +41,7 @@ export const MATS: { id: MatId; name: string; color: string; from: string }[] = 
   { id: 'caldera', name: 'Corazón de caldera', color: '#d9683c', from: 'El Yunque, en las Rutas del Carbón' },
   { id: 'corona', name: 'Esquirla de la corona negra', color: '#a89ad6', from: 'La Reina Negra' },
   { id: 'perla', name: 'Perla del abismo', color: '#9ad7ea', from: 'El Ahogado, en el Mar de los Sargazos' },
-  { id: 'cedro', name: 'Tablones de cedro', color: '#c98a52', from: 'Se compran en la Isla del Cedro, en la Ruta del Ámbar' },
+  { id: 'cedro', name: 'Tablones de cedro', color: '#c98a52', from: 'Se compran en la Isla del Cedro, al borde de la Ruta del Ámbar' },
   { id: 'azufre', name: 'Azufre', color: '#e8dc4a', from: 'Se compra en la Isla del Azufre, en las Aguas de la Pólvora' },
   { id: 'seda', name: 'Velas de seda', color: '#f0a8c4', from: 'Se compran en la Isla de la Seda, en el Golfo de los Galeones' },
   { id: 'acero', name: 'Planchas de acero', color: '#8fb4d0', from: 'Se compran en la Isla de la Fragua, en la Línea de Batalla' },

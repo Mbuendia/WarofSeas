@@ -11,10 +11,14 @@ Se juega en el ordenador y en el móvil, en horizontal. Es el prototipo de un ju
 ## Qué tiene
 
 - **13 barcos**, de la barca de remos al Leviatán, generados pieza a pieza. Cada barco y cada mejora se ve construir.
+- **Astillero libre.** Eliges el barco que quieras: puedes saltarte barcos si has ahorrado, volver a los anteriores y ver las recetas en la misma fila. Los que no has descubierto llevan una bandera.
 - **8 barcos de receta**, con sus propias ventajas: del jabeque al crucero lanzamisiles, y uno que solo aparece si das con un secreto.
 - **Cinco rangos** (común, raro, épico, legendario y mítico) para todos los barcos y recetas.
 - **Isla de los Maestros.** Desembarcas y llamas a las casas: cada maestro guarda una receta y pide algo a cambio.
-- **Señores del mar.** Al hundir barcos en ciertos mares sale su jefe, que suelta el material con el que se construyen los barcos de receta.
+- **Señores del mar.** Al hundir barcos en ciertos mares sale su jefe, que suelta parte del material con el que se construyen los barcos de receta.
+- **Islas de comercio.** El cedro, el azufre, la seda y el acero se compran atracando en cuatro islas con mercado.
+- **Guía de materiales.** Al elegir una receta que aún no puedes armar, la carta tiñe los mares y rodea las islas donde está lo que falta, y la brújula lo marca con una gema.
+- **Velocidad en nudos**, en alta mar y al comparar barcos.
 - **18 mares**, de la Bahía de Origen al Fin del Mundo. Los seis últimos se abren al hundir a la Reina Negra, y cada uno trae su bruma, sus barcos y más niveles de casco, espolón, potencia y botín.
 - **Armamento a tu gusto.** En el arsenal, «Colocar las armas» enseña el barco desde arriba: cada pieza se arrastra a donde quieras y se gira hacia proa, popa o los costados. Cañones, ballestas pesadas, catapultas, fuego griego y pedreros se pueden mezclar, y una rosa marca cuánto daño hace el barco hacia cada lado.
 - **Fuego a discreción**, una mejora para que las piezas disparen solas a lo que tengan a tiro.
@@ -45,7 +49,7 @@ Se juega en el ordenador y en el móvil, en horizontal. Es el prototipo de un ju
 | Afinar la puntería | Clic derecho | LT |
 | Definitiva | F | LB |
 | Boga de combate | Espacio | X |
-| Atracar, fundar puerto, tomar la isla | E | A |
+| Atracar, comerciar, fundar puerto, tomar la isla | E | A |
 | Carta | M | Select |
 | Volver a puerto (mantener) | R | Y |
 | Mantener el rumbo a toda vela | Q | RB |
@@ -67,7 +71,7 @@ Hace falta un navegador con WebGL2. La partida se guarda sola en el navegador. E
 npm install
 npm run dev      # http://127.0.0.1:5199
 npm run check    # tipos
-npm run test     # economía, flotación, cámara, música, canciones, batallas, armamento y recetas
+npm run test     # economía, flotación, cámara, música, canciones, batallas, armamento, recetas y astillero
 npm run build    # genera dist/index.html, que se abre con doble clic, y las canciones en dist/musica
 ```
 
@@ -82,6 +86,8 @@ Con `http://localhost:5199/?dev`, la tecla O da oro y `G.bot.on = true` en la co
 | `src/ui` | Libro del puerto, carta, gráfico y HUD | Se rehace con UI Toolkit |
 
 Las piezas que se pueden colocar están en `PIECES` (`src/core/config.ts`) y las reglas de sitio y tiro en `src/ships/rig.ts`. Un casco nuevo funciona solo; si quieres que solo admita armas en puntos fijos, ponle `mounts` en `DEFS`.
+
+Las islas de comercio están en `MARKETS` y los materiales en `MATS` (`src/core/config.ts`). Dónde se consigue cada cosa lo dice `matSpots` (`src/core/guia.ts`): lo que devuelva sale solo en el astillero, la carta y la brújula.
 
 Para añadir una canción, copia su mp3 en `public/musica` y ponla en `CANCIONES` (`src/game/songs.ts`).
 
