@@ -87,7 +87,7 @@ describe('economía', () => {
     expect(fmt(999960)).toBe('1,0 M'); expect(fmt(99960)).toBe('100 mil'); expect(fmt(9.9996e11)).toBe('1,0 B');
   });
   it('una copia de la partida se recupera igual', () => {
-    const s = newSave(); s.faction = 'genova'; s.gold = 1234.5; s.ship = 6; s.weapon = 7; s.up.casco = 9; s.bestZone = 5; s.queen = true; s.settings.music = 0.3; s.ports = [{ k: 'lonja', x: 900, z: 40, yaw: 1 }]; s.port = 0;
+    const s = newSave(); s.faction = 'genova'; s.gold = 1234.5; s.ship = 6; s.weapon = 7; s.up.casco = 9; s.bestZone = 5; s.queen = true; s.settings.music = 0.3; s.settings.dps = false; s.ports = [{ k: 'lonja', x: 900, z: 40, yaw: 1 }]; s.port = 0;
     expect(parseSave(JSON.stringify(s))).toEqual(s);
   });
   it('una copia rota o manipulada no estropea la partida', () => {

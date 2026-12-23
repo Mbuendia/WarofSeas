@@ -6,16 +6,16 @@ import { ICON } from './icons';
 const R = 54, LIBRE = 0.14;
 /** Mandos en pantalla: palanca a la izquierda, disparo a la derecha y el resto del mar para mirar. */
 export class Touch {
-  root = document.createElement('div'); private knob!: HTMLElement; private base!: HTMLElement; private fire!: HTMLElement; private ring!: SVGCircleElement; private stick: { id: number; x: number; y: number } | null = null; private looks = new Map<number, [number, number]>(); private held = new Map<number, [Act, HTMLElement]>(); private zoomed = false; private last = '';
+  root = document.createElement('div'); private knob!: HTMLElement; private base!: HTMLElement; private fire!: HTMLElement; private ring!: SVGCircleElement; private stick: { id: number; x: number; y: number } | null = null; private looks = new Map<number, [number, number]>(); private held = new Map<number, [Act, HTMLElement]>(); private last = '';
   constructor(host: HTMLElement, private g: Game, private pause: () => void) {
     const b = (act: string, icon: string, name: string, cls = '') => `<button class="tb ${cls}" data-t="${act}" aria-label="${name}">${ICON[icon]}<span>${name}</span></button>`;
-    this.root.id = 'tactil'; this.root.innerHTML = `<div class="palanca"><i></i></div><div class="arriba">${b('home', 'casa', 'Volver')}${b('map', 'mapa', 'Carta')}${b('pause', 'pausa', 'Pausa')}</div>${b('use', 'ancla', 'Atracar', 'usar')}${b('cruise', 'timon', 'Rumbo', 'rumbo-t')}${b('boost', 'viento', 'Boga', 'boga')}${b('aim', 'centrar', 'Afinar', 'afinar')}<button class="tb fuego" data-t="fire" aria-label="Disparar"><svg class="aro" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" pathLength="100"/></svg>${ICON.bala}</button>`;
+    this.root.id = 'tactil'; this.root.innerHTML = `<div class="palanca"><i></i></div><div class="arriba">${b('home', 'casa', 'Volver')}${b('map', 'mapa', 'Carta')}${b('pause', 'pausa', 'Pausa')}</div>${b('use', 'ancla', 'Atracar', 'usar')}${b('cruise', 'timon', 'Rumbo', 'rumbo-t')}${b('boost', 'viento', 'Boga', 'boga')}<button class="tb fuego" data-t="fire" aria-label="Disparar"><svg class="aro" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" pathLength="100"/></svg>${ICON.bala}</button>`;
     host.append(this.root); this.base = this.root.querySelector('.palanca')!; this.knob = this.base.querySelector('i')!; this.fire = this.root.querySelector('.fuego')!; this.ring = this.fire.querySelector('circle')!;
     const el = this.root, T = g.input.touch; el.addEventListener('contextmenu', e => e.preventDefault());
     el.addEventListener('pointerdown', e => {
       const t = (e.target as HTMLElement).closest<HTMLElement>('[data-t]'), a = t?.dataset.t as Act | undefined; e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch { /* el dedo ya se ha levantado */ }
-      if (t && a) { if (a === 'pause') { this.pause(); return; } if (a === 'aim') { this.zoomed = !this.zoomed; t.classList.toggle('on', this.zoomed); if (this.zoomed) T.down.add('aim'); else T.down.delete('aim'); return; } T.down.add(a); T.tap.add(a); t.classList.add('on'); this.held.set(e.pointerId, [a, t]); if (a === 'fire') this.looks.set(e.pointerId, [e.clientX, e.clientY]); return; }
-      if (!this.stick && e.clientX < innerWidth * 0.5 && e.clientY > innerHeight * 0.48) { this.stick = { id: e.pointerId, x: e.clientX, y: e.clientY }; this.base.style.left = `${e.clientX}px`; this.base.style.top = `${e.clientY}px`; this.base.classList.add('on'); return; }
+      if (t && a) { if (a === 'pause') { this.pause(); return; } T.down.add(a); T.tap.add(a); t.classList.add('on'); this.held.set(e.pointerId, [a, t]); if (a === 'fire') this.looks.set(e.pointerId, [e.clientX, e.clientY]); return; }
+      if (!this.stick && e.clientX < innerWidth * 0.45 && e.clientY > innerHeight * 0.4) { this.stick = { id: e.pointerId, x: e.clientX, y: e.clientY }; this.base.style.left = `${e.clientX}px`; this.base.style.top = `${e.clientY}px`; this.base.classList.add('on'); return; }
       this.looks.set(e.pointerId, [e.clientX, e.clientY]);
     });
     el.addEventListener('pointermove', e => {
@@ -27,7 +27,7 @@ export class Touch {
   }
   private center() { this.stick = null; this.g.input.touch.fwd = this.g.input.touch.turn = 0; this.knob.style.transform = ''; this.base.classList.remove('on'); this.base.style.left = this.base.style.top = ''; }
   /** Al pausar o abrir una hoja no puede quedarse nada apretado. */
-  release() { this.center(); this.looks.clear(); this.held.clear(); this.zoomed = false; this.root.querySelectorAll('.tb.on').forEach(e => e.classList.remove('on')); this.g.input.release(); }
+  release() { this.center(); this.looks.clear(); this.held.clear(); this.root.querySelectorAll('.tb.on').forEach(e => e.classList.remove('on')); this.g.input.release(); }
   frame() {
     const g = this.g, a = g.aim, use = g.canDock ? 'Atracar' : g.canWin ? 'Tomar la isla' : g.ports.site ? 'Fundar un puerto' : '', gun = g.save.weapon > 0, k = `${use}|${gun}|${a.clamped}|${a.ready >= 1}|${g.cruise}`;
     this.ring.style.strokeDashoffset = String(100 - clamp(a.ready) * 100); if (k === this.last) return; this.last = k; const u = this.root.querySelector<HTMLElement>('.usar')!; u.classList.toggle('ver', !!use); if (use) { u.querySelector('span')!.textContent = use; u.setAttribute('aria-label', use); }
