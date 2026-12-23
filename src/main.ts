@@ -5,6 +5,9 @@ import { Bot, coldShaders, shot } from './dev';
 
 const dev = new URLSearchParams(location.search).has('dev');
 if (dev && location.search.includes('frio')) coldShaders();
+// Sin zoom de página: el iPhone no hace caso al viewport, así que el pellizco se corta aquí. Galería y taller leen los dedos por su cuenta y siguen acercando.
+for (const k of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(k, e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
 const carga = document.createElement('div'); carga.id = 'carga'; carga.innerHTML = '<h1>Mareas de Hierro</h1><i><b></b></i><p>Llenando el mar</p>'; document.body.append(carga);
 const paint = () => new Promise<void>(ok => { const id = setTimeout(ok, 120); requestAnimationFrame(() => { clearTimeout(id); setTimeout(ok, 0); }); });
 async function main() {
