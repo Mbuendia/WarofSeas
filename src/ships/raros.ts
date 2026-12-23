@@ -18,7 +18,7 @@ function monitor(c: Ctx) {
   funnel(c, -4.4, y, 1.05, 6.4, NEGRO, band, 0.02, 0.74, 1.1); for (const s of sides) for (const z of [-0.6, -8.4]) cowl(b, [s * 2.7, dk(z), z], 0.8, z > -4 ? 1 : -1);
   for (const s of sides) lifeboat(b, [s * (d.B * 0.36), y + 1.9, -3.4], s, 4.4); rails(c, t => h.sheer(t) - 0.05, 0.05, 0.95, () => false); anchors(c);
   b.mast = 1; b.piece('palo0', 0.75, GRIS, () => { b.tube([[0, y, -7.4], [0, 11, -7.6]], t => 0.2 * (1.1 - t * 0.6), 8); b.tube([[-1.8, 8.6, -7.5], [1.8, 8.6, -7.5]], 0.07, 6); }); flag(c, 11, -7.6, 2.8); b.mast = 0;
-  if (!spec.crewless) for (let i = 0; i < 5; i++) sailor(b, 'marinero', 0.98, [(i % 2 ? 1 : -1) * 3.1, dk(-20 + i * 9) + 0.03, -20 + i * 9], i * 1.4, 'pie', { tunic: '#23303f' });
+  if (!spec.crewless) for (let i = 0; i < 5; i++) if (!c.taken?.((i % 2 ? 1 : -1) * 3.1, -20 + i * 9)) sailor(b, 'marinero', 0.98, [(i % 2 ? 1 : -1) * 3.1, dk(-20 + i * 9) + 0.03, -20 + i * 9], i * 1.4, 'pie', { tunic: '#23303f' });
 }
 function flag(c: Ctx, h: number, z: number, w: number) { const { b } = c; b.piece('bandera', 0.955, { c: FACTIONS[c.spec.faction].accent, l: 3 }, () => { b.rigv = [5, 0, h, z, 0.8]; b.grid(9, 3, (u, v) => [0, h - 0.1 - v * w * 0.42, z - 0.1 - u * w], (u, v) => [u * 2, v]); }); b.rigv = [0, 0, 0, 0, 0]; }
 
@@ -43,7 +43,7 @@ function cruiser(c: Ctx) {
   for (const s of sides) { lifeboat(b, [s * (BW / 2 + 0.9), y + 3.9, -5], s, 5.6); lifeboat(b, [s * (BW / 2 + 0.9), y + 3.9, 2.4], s, 5.6); }
   b.piece('helipuerto', 0.7, BLANCO, () => { b.tube(Array.from({ length: 25 }, (_, i) => [Math.sin((i / 24) * TAU) * 3.4, dk(-28) + 0.08, -28 + Math.cos((i / 24) * TAU) * 3.4] as V3), 0.12, 5, false); for (const x of [-0.9, 0.9]) b.beam([x, dk(-28) + 0.08, -29.6], [x, dk(-28) + 0.08, -26.4], 0.34, 0.05, [0, 1, 0]); b.beam([-0.9, dk(-28) + 0.08, -28], [0.9, dk(-28) + 0.08, -28], 0.34, 0.05, [0, 1, 0]); });
   rails(c, t => h.sheer(t) - 0.1, 0.02, 0.98, () => false); portholes(c, d.F * 0.5, 22, 0.16, 0.84); anchors(c);
-  if (!spec.crewless) for (let i = 0; i < 6; i++) sailor(b, 'marinero', 0.98, [(i % 2 ? 1 : -1) * d.B * 0.41, dk((i - 2.5) * 7) + 0.03, (i - 2.5) * 7], i * 1.3, 'pie', { tunic: '#2c3a4a' });
+  if (!spec.crewless) for (let i = 0; i < 6; i++) if (!c.taken?.((i % 2 ? 1 : -1) * d.B * 0.41, (i - 2.5) * 7)) sailor(b, 'marinero', 0.98, [(i % 2 ? 1 : -1) * d.B * 0.41, dk((i - 2.5) * 7) + 0.03, (i - 2.5) * 7], i * 1.3, 'pie', { tunic: '#2c3a4a' });
 }
 
 /** Submarino de otro tiempo: remaches, latón, ojos de cristal y una cresta de púas. */

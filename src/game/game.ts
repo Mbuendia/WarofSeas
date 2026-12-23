@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BOSS, PIECES, bossHp, caste, DOCK, isBoss, LORD_AFTER, LORDS, lordHp, MASTERS_ISLAND, MATS, PIRATE_ISLAND, QUEEN_SEA, SHIPS, UPGRADES, WEAPONS, WRECK_LOOT, ZONES, armorLook, depthScale, isPort, pieceOf, preys, ramLook, sailLook, zoneAt, type EnemyKind, type MatId, type PortKind, type Station, type UpgradeId } from '../core/config';
-import { buyPort, buyRecipe, buyShip, buyUpgrade, buyWeapon, farthest, gunStats, hullOf, load, newSave, pickHull, powerOf, prestige, stats, store, stored, wipe, type Gun, type Save, type Stats } from '../core/state';
+import { buyPort, buyExtra, buyRecipe, buyShip, buyUpgrade, buyWeapon, farthest, gunStats, hullOf, load, newSave, pickHull, powerOf, prestige, stats, store, stored, wipe, type Gun, type Save, type Stats } from '../core/state';
 import { Chart } from '../core/chart';
 import { initMaterials } from '../render/mats';
 import { Post } from '../render/post';
@@ -104,12 +104,12 @@ export class Game {
   /** Hay una obra encargada o un fundido en marcha: ni se compra ni se zarpa. */
   get busy() { return this.pending || !!this.obra || !!this.fadeTo; }
   private pending = false;
-  buy(kind: 'mejora' | 'barco' | 'arma' | 'receta', id?: UpgradeId, cls = -1): boolean {
-    const s = this.save, old = this.player.spec; if (this.busy) return false; let ok = false; if (kind === 'mejora') ok = buyUpgrade(s, id!); else if (kind === 'barco') ok = buyShip(s); else if (kind === 'receta') ok = buyRecipe(s, cls); else ok = buyWeapon(s);
-    if (!ok) { this.audio.play('no'); return false; } this.audio.play('comprar'); this.refresh(); this.player.hp = this.player.hpMax; if (id === 'piezas') { const c = hullOf(s), L = s.rig[c]; /* las nuevas se suman a tu colocación, sin tocar lo que dejaste en la bodega */ if (L) s.rig[c] = fill(c, this.st.guns, L).slice(0, L.length + 2); } this.persist(); this.ui.gold(); const spec = this.specOf(s);
+  buy(kind: 'mejora' | 'barco' | 'arma' | 'receta' | 'extra', id?: UpgradeId, cls = -1): boolean {
+    const s = this.save, old = this.player.spec; if (this.busy) return false; let ok = false; if (kind === 'mejora') ok = buyUpgrade(s, id!); else if (kind === 'barco') ok = buyShip(s); else if (kind === 'receta') ok = buyRecipe(s, cls); else if (kind === 'extra') ok = buyExtra(s); else ok = buyWeapon(s);
+    if (!ok) { this.audio.play('no'); return false; } this.audio.play('comprar'); this.refresh(); this.player.hp = this.player.hpMax; if (id === 'piezas' || kind === 'extra') { const c = hullOf(s), L = s.rig[c]; /* las nuevas se suman a tu colocación, sin tocar lo que dejaste en la bodega */ if (L) s.rig[c] = fill(c, this.st.guns, L).slice(0, L.length + 2); } this.persist(); this.ui.gold(); if (this.edit) { this.rearm(); return true; } const spec = this.specOf(s);
     if (kind === 'mejora') { const st = UPGRADES.find(u => u.id === id)!.station; if (isPort(st)) this.ports.bought(st); }
     if (kind === 'barco' || kind === 'receta') { this.pending = true; const go = () => { this.pending = false; if (this.ports.at) { this.ui.toast('Los barcos nuevos se arman en la grada de casa'); this.fade(() => { this.goPort(-1); this.startObra(spec, false); this.camBlend = 1; }); } else this.startObra(spec, false); }; warm(spec).then(go, go); return true; }
-    this.player.spec = spec; const vw = this.player.view; vw.u.uBuild.value = 1; const same = JSON.stringify(old) === JSON.stringify(spec); let n = 0; if (!same) n = vw.morph(spec, false); if (n < 1) { const [re, sails] = FIT[id ?? 'potencia']; n = vw.refit(re, 26, sails); if (n < 1) n = vw.refit(/^(tabla|cuaderna|remo)/, 12, false); }
+    this.player.spec = spec; const vw = this.player.view; vw.u.uBuild.value = 1; const same = JSON.stringify(old) === JSON.stringify(spec); let n = 0; if (!same) n = vw.morph(spec, false); if (n < 1) { const [re, sails] = FIT[id ?? (kind === 'extra' ? 'piezas' : 'potencia')]; n = vw.refit(re, 26, sails); if (n < 1) n = vw.refit(/^(tabla|cuaderna|remo)/, 12, false); }
     vw.u.uBuild.value = 0; vw.u.uFrom.value.copy(this.player.local(this.ports.stack(v0))).setY(1.5); this.fit = { t: 0, dur: clamp(1.1 + n * 0.055, 1.4, 5.5), hammer: 0 }; return true;
   }
   /** Cambia el casco del muelle por otro de los que ya tienes. */
