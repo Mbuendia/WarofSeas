@@ -19,7 +19,7 @@ export class Villa {
   /** ¿Puedes desembarcar? */
   near(p: Vessel) { return this.g.lastCombat > 3 && Math.hypot(p.pos.x - this.isle.dock.x, p.pos.z - this.isle.dock.z) < 52 + p.L * 0.5; }
   private berth(p: Vessel) { return this.isle.toWorld([3.2 + p.B / 2, 0, 92 + p.L * 0.42]); }
-  land() { const g = this.g; if (g.busy) return; g.audio.play('campana'); g.fade(() => { const p = g.player, c = this.berth(p), y = this.isle.yaw; p.body.place(c.x, c.z, y); p.body.vel.set(0, 0, 0); g.ult.clear(); g.esp.reset(); this.spot = null; this.step0 = 0; this.isle.open(isOpen(g.save)); g.persist(); g.setMode('villa'); g.jump(); }); }
+  land() { const g = this.g; if (g.busy) return; g.audio.play('campana'); g.fade(() => { const p = g.player, c = this.berth(p), y = this.isle.yaw; p.body.place(c.x, c.z, y); p.body.vel.set(0, 0, 0); g.ult.clear(); g.mal.clear(); g.esp.reset(); this.spot = null; this.step0 = 0; this.isle.open(isOpen(g.save)); g.persist(); g.setMode('villa'); g.jump(); }); }
   leave() { const g = this.g; if (g.busy) return; g.audio.play('campana'); g.fade(() => { this.spot = null; const p = g.player; p.body.vel.set(Math.sin(p.body.yaw) * 3, 0, Math.cos(p.body.yaw) * 3); g.yaw = p.body.yaw; g.pitch = 0.15; g.setMode('mar'); g.jump(); }); }
   /** Toca una casa o un rincón. */
   touch(id: SpotId) {

@@ -26,7 +26,7 @@ function spout(): Spout {
 export class Ult {
   charge = 0; left = 0; total = 1; extra = 0; allies: Vessel[] = []; private gone = 0; spouts = [spout(), spout()]; /** Círculo que se pinta en el mar mientras dura. */ mark: { x: number; z: number; r: number } | null = null; private acc = 0; private tick = 0; private ring = 0; private told = false; private center = V(); private glow = 0;
   constructor(private g: Game) {}
-  get def() { return ultOf(this.g.save); } get on() { return this.left > 0; } get ready() { return !!this.def && this.charge >= 1 && !this.on; } private get id() { return this.g.save.faction; } perk(i: number) { return hasPerk(this.g.save, i); }
+  get def() { return this.g.mal.worn ? null : ultOf(this.g.save); } get on() { return this.left > 0; } get ready() { return !!this.def && this.charge >= 1 && !this.on; } private get id() { return this.g.save.faction; } perk(i: number) { return hasPerk(this.g.save, i); }
   /** Daño por segundo de referencia: lo que pega el barco con cañón o, si no tiene, embistiendo. */
   private get base() { const s = this.g.st; return Math.max(dpsOf(s), s.ram / 5.5); }
   get power() { return this.base * this.g.st.ult; }
@@ -35,13 +35,13 @@ export class Ult {
   get ram() { return this.is('noruega') ? 2.6 * this.g.st.ult : this.is('aragon') && this.perk(2) ? 3 : 1; }
   get reload() { return this.is('aragon') ? 0.5 : 1; } get armor() { return this.is('aragon') ? 0.25 : 1; } get safeBow() { return this.is('noruega'); }
   get gold() { return this.is('venecia') && this.perk(0) ? 1.5 : 1; } get loot() { return this.is('almohade') && this.perk(1) ? 2 : 1; }
-  gain(k: number) { if (!this.def || this.on) return; this.charge = Math.min(1, this.charge + k * this.g.st.charge); if (this.charge >= 1 && !this.told) { this.told = true; this.g.audio.play('listo'); this.g.input.rumble(0.3, 0.5, 200); } }
+  gain(k: number) { this.g.mal.gain(k); if (!this.def || this.on) return; this.charge = Math.min(1, this.charge + k * this.g.st.charge); if (this.charge >= 1 && !this.told) { this.told = true; this.g.audio.play('listo'); this.g.input.rumble(0.3, 0.5, 200); } }
   dealt(n: number) { this.gain(n / (this.base * 40)); } hurt(n: number) { this.gain((n / this.g.player.hpMax) * 0.5); }
-  private allySpec(): Spec { const s = this.g.save, me = this.g.player.spec; return { ...me, rig: undefined, faction: 'venecia', cls: s.ship, age: 0.3, sails: 2, armor: Math.max(1, me.armor) }; }
+  private allySpec(): Spec { const s = this.g.save, me = this.g.player.spec; return { ...me, rig: undefined, faction: 'venecia', cls: s.ship, guns: Math.min(me.guns, SHIPS[s.ship].gunsMax), age: 0.3, sails: 2, armor: Math.max(1, me.armor) }; }
   prepare() { if (this.id === 'venecia' && this.def) void warm(this.allySpec()); }
   clear() { this.left = 0; this.glow = 0; this.allies.forEach(v => v.dispose()); this.allies = []; this.spouts.forEach(s => { s.on = false; s.m.visible = false; }); this.mark = null; }
   /** Punto del mar al que mira la cámara. */
-  private look(max: number) { const g = this.g, d = g.cam.getWorldDirection(a), c = g.cam.position, p = g.player.pos, y = Math.atan2(d.x, d.z); let D = max; if (d.y < -0.004) { const k = c.y / -d.y; D = Math.hypot(c.x + d.x * k - p.x, c.z + d.z * k - p.z); } D = clamp(D, 12, max); if (g.aim.lock) return g.aim.lock.pos.clone(); return V(p.x + Math.sin(y) * D, 0, p.z + Math.cos(y) * D); }
+  look(max: number) { const g = this.g, d = g.cam.getWorldDirection(a), c = g.cam.position, p = g.player.pos, y = Math.atan2(d.x, d.z); let D = max; if (d.y < -0.004) { const k = c.y / -d.y; D = Math.hypot(c.x + d.x * k - p.x, c.z + d.z * k - p.z); } D = clamp(D, 12, max); if (g.aim.lock) return g.aim.lock.pos.clone(); return V(p.x + Math.sin(y) * D, 0, p.z + Math.cos(y) * D); }
   cast(): boolean {
     const g = this.g, u = this.def, p = g.player; if (!u || !this.ready || !p.alive) return false; if (this.id === 'venecia' && !ready(this.allySpec())) { this.prepare(); g.ui.toast('La Serenísima todavía apareja los barcos'); return false; }
     this.charge = 0; this.told = false; this.extra = 0; this.acc = this.tick = this.ring = 0; let dur = u.dur; if (this.id === 'genova' && this.perk(2)) dur *= 2; if (this.id === 'venecia' && this.perk(2)) dur += 10; this.left = this.total = dur; g.ui.zone(u.name, u.desc); g.shake(0.35); g.input.rumble(1, 0.8, 500); g.audio.play('cuerno'); g.post.flash = 0.16;
