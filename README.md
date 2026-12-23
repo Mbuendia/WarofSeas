@@ -24,7 +24,8 @@ Se juega en el ordenador y en el móvil, en horizontal. Es el prototipo de un ju
 - **Puertos propios.** Fundas hasta cuatro en las islas que descubres. Cada oficio (dique seco, polvorín, lonja, escuela de pilotos) da mejoras que no hay en casa.
 - **Carta de marear** que se dibuja con lo que vas descubriendo.
 - **Cuaderno del artillero**, una mejora que enseña el daño por segundo en directo y el del viaje entero.
-- **Música propia** de taberna y de alta mar, que cambia en combate. Se sintetiza en el navegador: no descarga nada.
+- **Canciones piratas** cantadas por un pirata y el coro de la tripulación, que suenan en bucle: saloma, vals, punk celta, rumba, swing, metal y cumbia. En la pausa se cambia de canción o se quitan las voces.
+- **Música propia** de taberna y de alta mar, que cambia en combate. Se sintetiza en el navegador y suena cuando no hay canciones.
 - **Galería** para ver todos los barcos: con cualquier bandera, navegando, disparando o hundiéndose.
 
 | | |
@@ -65,8 +66,8 @@ Hace falta un navegador con WebGL2. La partida se guarda sola en el navegador. E
 npm install
 npm run dev      # http://127.0.0.1:5199
 npm run check    # tipos
-npm run test     # economía, flotación, cámara, música, batallas, armamento y recetas
-npm run build    # genera dist/index.html, un solo archivo que se abre con doble clic
+npm run test     # economía, flotación, cámara, música, canciones, batallas, armamento y recetas
+npm run build    # genera dist/index.html, que se abre con doble clic, y las canciones en dist/musica
 ```
 
 Con `http://localhost:5199/?dev`, la tecla O da oro y `G.bot.on = true` en la consola activa un piloto automático que juega solo.
@@ -81,8 +82,12 @@ Con `http://localhost:5199/?dev`, la tecla O da oro y `G.bot.on = true` en la co
 
 Las piezas que se pueden colocar están en `PIECES` (`src/core/config.ts`) y las reglas de sitio y tiro en `src/ships/rig.ts`. Un casco nuevo funciona solo; si quieres que solo admita armas en puntos fijos, ponle `mounts` en `DEFS`.
 
+Para añadir una canción, copia su mp3 en `public/musica` y ponla en `CANCIONES` (`src/game/songs.ts`).
+
 El equilibrio se toca con cuatro números de `src/core/config.ts`: `GOLD_RATE` (ritmo de toda la partida), `ENEMY_DMG` (daño enemigo en general), `DANGER` (daño extra de cada mar) y `CLASH` (lo que duran las batallas entre barcos de la IA).
 
 ## Hecho con
+
+Las canciones se han hecho con el plan gratuito de [Suno](https://suno.com/), que solo permite usarlas en proyectos que no ganen dinero.
 
 [Three.js](https://threejs.org/), [Vite](https://vite.dev/) y las letras [Grenze y Grenze Gotisch](https://github.com/Omnibus-Type/Grenze) de Omnibus-Type.

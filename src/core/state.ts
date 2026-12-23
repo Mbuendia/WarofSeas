@@ -19,7 +19,7 @@ export interface Save {
   /** Armas colocadas a mano en cada barco, por su índice en SHIPS. Si falta uno, lleva la colocación de siempre. */
   rig: Record<number, Piece[]>;
   stats: { earned: number; sunk: number; trips: number; deaths: number; time: number };
-  settings: { quality: number; volume: number; music: number; sens: number; invertY: boolean; /** Panel de daño por segundo desplegado. */ dps: boolean; /** Las piezas disparan solas, si se ha comprado la mejora. */ auto: boolean };
+  settings: { quality: number; volume: number; music: number; /** Canciones cantadas; si no, solo las melodías. */ voces: boolean; sens: number; invertY: boolean; /** Panel de daño por segundo desplegado. */ dps: boolean; /** Las piezas disparan solas, si se ha comprado la mejora. */ auto: boolean };
 }
 const none = () => Object.fromEntries(MATS.map(m => [m.id, 0])) as Record<MatId, number>;
 export function newSave(): Save {
@@ -27,7 +27,7 @@ export function newSave(): Save {
   return {
     v: 2, faction: null, gold: 0, ship: 0, weapon: 0, up, bestZone: 0, legend: 0, won: false, seenIntro: false, queen: false, ports: [], port: -1, seen: '', rate: 0, hull: -1, fleet: [], recipes: [], mats: none(), lords: none(), notes: [], rig: {},
     stats: { earned: 0, sunk: 0, trips: 0, deaths: 0, time: 0 },
-    settings: { quality: 2, volume: 0.7, music: 0.7, sens: 1, invertY: false, dps: true, auto: true },
+    settings: { quality: 2, volume: 0.7, music: 0.7, voces: true, sens: 1, invertY: false, dps: true, auto: true },
   };
 }
 
@@ -231,7 +231,7 @@ export function parseSave(text: string | null): Save | null {
       hull: fleet.includes(r.hull as number) ? (r.hull as number) : -1, fleet, recipes, mats, lords: whole(all(none(), r.lords)), notes: set(r.notes, q => typeof q === 'string' && q.length < 40).slice(0, 60) as string[],
       rig: parseRig(r.rig),
       stats: all(b.stats, r.stats) as Save['stats'],
-      settings: { quality: int(s?.quality, b.settings.quality, 0, 2), volume: num(s?.volume, b.settings.volume, 0, 1), music: num(s?.music, b.settings.music, 0, 1), sens: num(s?.sens, 1, 0.2, 2), invertY: s?.invertY === true, dps: s?.dps !== false, auto: s?.auto !== false },
+      settings: { quality: int(s?.quality, b.settings.quality, 0, 2), volume: num(s?.volume, b.settings.volume, 0, 1), music: num(s?.music, b.settings.music, 0, 1), voces: s?.voces !== false, sens: num(s?.sens, 1, 0.2, 2), invertY: s?.invertY === true, dps: s?.dps !== false, auto: s?.auto !== false },
     };
   } catch { return null; }
 }
