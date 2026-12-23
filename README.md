@@ -1,5 +1,7 @@
 # Mareas de Hierro
 
+**[Jugar ahora en el navegador](https://warofseas.web.app)**
+
 ![Un galeón aragonés en alta mar](docs/portada.jpg)
 
 Juego incremental de guerra naval en 3D para el navegador. Empiezas en el siglo XII con una barca de dos remos y, barco a barco, llegas a mandar un acorazado que no debería existir. El final está en la isla de los piratas.
