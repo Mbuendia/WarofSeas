@@ -1,6 +1,7 @@
 // Estado guardable y fórmulas de economía. Sin dibujado.
 import { FACTIONS, LAST, MARKETS, MATS, OWN, NO_MODS, PIECES, PLAYABLE, PORT_COST, QUEEN_SEA, SHIPS, ULTS, ULT_SHIP, UPGRADES, WEAPONS, ZONES, autoRate, caste, isPort, type FactionId, type Market, type MatId, type Mods, type Piece, type PieceKind, type PortKind, type ShipClass, type Upgrade, type UpgradeId } from './config';
 
+import { anchors, newSeed, seedOf } from './islas';
 import { EMERALD, freshOmen, parseOmen, type Omen } from './esmeralda';
 
 /** Puerto fundado: oficio, sitio y rumbo del muelle. */
@@ -12,6 +13,8 @@ export interface Save {
   queen: boolean;
   /** Puertos fundados, en cuál estás (-1 = casa) y mapa descubierto. */
   ports: PortSave[]; port: number; seen: string;
+  /** Semilla de la que salen las islas de esta partida, y celdas que conservan la isla de antes de que cada partida tuviera las suyas. */
+  world: number; kept: string[];
   /** Barcos de línea comprados (`ship` es el mayor de ellos), hasta cuál se ha descubierto en el astillero y barco que quieres conseguir (-1 = ninguno). */
   line: number[]; known: number; goal: number;
   /** Casco que llevas puesto (-1 = tu mejor barco de línea), los de receta que has armado y las recetas que sabes. */
@@ -32,7 +35,7 @@ const none = () => Object.fromEntries(MATS.map(m => [m.id, 0])) as Record<MatId,
 export function newSave(): Save {
   const up = Object.fromEntries(UPGRADES.map(u => [u.id, 0])) as Record<UpgradeId, number>;
   return {
-    v: 2, faction: null, gold: 0, ship: 0, weapon: 0, up, bestZone: 0, legend: 0, won: false, seenIntro: false, queen: false, ports: [], port: -1, seen: '', rate: 0, line: [0], known: 1, goal: -1, hull: -1, fleet: [], recipes: [], mats: none(), lords: none(), notes: [], omen: freshOmen(), rig: {}, extra: {},
+    v: 2, faction: null, gold: 0, ship: 0, weapon: 0, up, bestZone: 0, legend: 0, won: false, seenIntro: false, queen: false, ports: [], port: -1, seen: '', world: newSeed(), kept: [], rate: 0, line: [0], known: 1, goal: -1, hull: -1, fleet: [], recipes: [], mats: none(), lords: none(), notes: [], omen: freshOmen(), rig: {}, extra: {},
     stats: { earned: 0, sunk: 0, trips: 0, deaths: 0, time: 0 },
     settings: { quality: 2, volume: 0.7, music: 0.7, voces: true, sens: 1, invertY: false, dps: true, auto: true },
   };
@@ -220,6 +223,7 @@ export function prestige(s: Save): Save {
   // Las recetas aprendidas no se olvidan, y lo que no se gastó sigue en el arcón.
   n.known = s.known; n.goal = s.goal > LAST ? s.goal : -1; n.recipes = s.recipes; n.mats = s.mats; n.lords = s.lords; n.notes = s.notes; n.omen = s.omen; n.fleet = s.fleet.filter(i => i === EMERALD); // un barco indestructible no se queda atrás
  
+  n.world = s.world; n.kept = s.kept; // la carta sigue valiendo
   n.legend = s.legend + 1; n.settings = s.settings; n.stats = s.stats; n.seenIntro = true;
   return n;
 }
@@ -254,12 +258,14 @@ export function parseSave(text: string | null): Save | null {
     const ship = int(r.ship, 0, 0, LAST), line = Array.isArray(r.line) ? (set(r.line, q => Number.isInteger(q) && (q as number) >= 0 && (q as number) <= LAST) as number[]) : Array.from({ length: ship + 1 }, (_, i) => i); // antes se compraban en orden
     // Quien ya la hundió antes de que hubiera materiales no se queda sin las suyas.
     const mats = whole(all(r.mats ? none() : { ...none(), corona: queen ? 2 : 0 }, r.mats));
+    // Una partida sin semilla es de cuando el mar era igual para todos: estrena islas, menos aquellas en las que ya tiene puerto.
+    const fresh = !(Number.isInteger(r.world) && r.world! > 0 && r.world! < 2 ** 31), world = fresh ? seedOf(text!) : r.world!, kept = fresh ? anchors(ports) : (set(r.kept, q => typeof q === 'string' && /^-?\d{1,3},-?\d{1,3}$/.test(q)) as string[]).slice(0, 8), omen = parseOmen(r.omen); if (fresh) omen.spots = []; // las astillas vuelven a salir donde haya agua
     return {
       v: 2, faction: r.faction && PLAYABLE.includes(r.faction) ? r.faction : null, gold: num(r.gold, 0), ship, weapon: int(r.weapon, 0, 0, WEAPONS.length - 1),
       up: Object.fromEntries(UPGRADES.map(u => [u.id, int(r.up?.[u.id], 0, 0, topLevel(u))])) as Record<UpgradeId, number>, bestZone: int(r.bestZone, 0, 0, ZONES.length - 1), legend: int(r.legend, 0, 0, 500),
-      won: r.won === true, seenIntro: r.seenIntro === true, queen, ports, port: int(r.port, -1, -1, ports.length - 1), seen: typeof r.seen === 'string' ? r.seen : '', rate: num(r.rate, 0),
+      won: r.won === true, seenIntro: r.seenIntro === true, queen, ports, port: int(r.port, -1, -1, ports.length - 1), seen: typeof r.seen === 'string' ? r.seen : '', world, kept, rate: num(r.rate, 0),
       line, known: int(r.known, Math.min(LAST, ship + 1), 0, LAST), goal: int(r.goal, -1, -1, SHIPS.length - 1), hull: fleet.includes(r.hull as number) || (r.hull !== ship && line.includes(r.hull as number)) ? (r.hull as number) : -1, fleet, recipes, mats, lords: whole(all(none(), r.lords)), notes: set(r.notes, q => typeof q === 'string' && q.length < 40).slice(0, 60) as string[],
-      rig: parseRig(r.rig), omen: parseOmen(r.omen), extra: Object.fromEntries(SHIPS.map((c, i) => [i, int((r.extra as Record<number, unknown> | undefined)?.[i], 0, 0, c.extra)]).filter(([, n]) => n)),
+      rig: parseRig(r.rig), omen, extra: Object.fromEntries(SHIPS.map((c, i) => [i, int((r.extra as Record<number, unknown> | undefined)?.[i], 0, 0, c.extra)]).filter(([, n]) => n)),
       stats: all(b.stats, r.stats) as Save['stats'],
       settings: { quality: int(s?.quality, b.settings.quality, 0, 2), volume: num(s?.volume, b.settings.volume, 0, 1), music: num(s?.music, b.settings.music, 0, 1), voces: s?.voces !== false, sens: num(s?.sens, 1, 0.2, 2), invertY: s?.invertY === true, dps: s?.dps !== false, auto: s?.auto !== false },
     };

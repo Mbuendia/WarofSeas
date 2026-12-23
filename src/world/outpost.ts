@@ -6,17 +6,29 @@ import { clamp, lerp, rng, smooth } from '../render/shared';
 import { barrel } from '../ships/build';
 import { C, PB, TR, sailor, type Mat, type V3 } from '../ships/pieces';
 import { PIER_X, cajon, farola, muelle, rollo } from './harbor';
-import { house, rockPile, tower, type Archipelago, type Cell } from './terrain';
+import { closest } from '../core/islas';
+import type { Archipelago, Cell } from './islas';
+import { house, rockPile, tower } from './terrain';
 
 const PX = PIER_X - 2.3, TOP = 2.1;
 /** Sitio para un puerto: mira la costa de la isla más cercana al barco y elige el tramo más recto y llano. */
 export function findSite(arch: Archipelago, c: Cell, px: number, pz: number): { x: number; z: number; yaw: number } {
-  const a0 = Math.atan2(px - c.x, pz - c.z), rim = (a: number, h: number) => { let r = c.r * 1.25; const s = Math.sin(a), k = Math.cos(a); while (r > 10 && arch.height(c, c.x + s * r, c.z + k * r) < h) r -= 1.5; return r; }; let best = 1e9, out = { x: 0, z: 0, yaw: a0 };
+  if (c.plan) return findCove(arch, c, px, pz); const a0 = Math.atan2(px - c.x, pz - c.z), rim = (a: number, h: number) => { let r = c.r * 1.25; const s = Math.sin(a), k = Math.cos(a); while (r > 10 && arch.height(c, c.x + s * r, c.z + k * r) < h) r -= 1.5; return r; }; let best = 1e9, out = { x: 0, z: 0, yaw: a0 };
   for (let i = -5; i <= 5; i++) { const a = a0 + i * 0.13, r = rim(a, 0.8), w = 22 / r, side = Math.abs(rim(a - w, 0.8) - r) + Math.abs(rim(a + w, 0.8) - r), up = Math.max(0, arch.height(c, c.x + Math.sin(a) * (r - 16), c.z + Math.cos(a) * (r - 16)) - 5), deep = Math.max(rim(a, -4.5), c.r - 6), sc = side + up * 1.6 + Math.max(0, deep - r - 26) + Math.abs(i) * 1.2; if (sc < best) { best = sc; out = { x: c.x + Math.sin(a) * deep, z: c.z + Math.cos(a) * deep, yaw: a }; } }
   return out;
 }
+/** Lo mismo en una isla generada, que puede tener cabos y calas: el muelle sale de cara al mar abierto, con agua honda a los lados para el barco. */
+function findCove(arch: Archipelago, c: Cell, px: number, pz: number): { x: number; z: number; yaw: number } {
+  const H = (x: number, z: number) => arch.height(c, x, z), a0 = Math.atan2(px - c.x, pz - c.z); let best = 1e9, out = { x: c.x + Math.sin(a0) * c.r, z: c.z + Math.cos(a0) * c.r, yaw: a0 };
+  for (let i = -9; i <= 9; i++) {
+    const a = a0 + i * 0.13, s = Math.sin(a), k = Math.cos(a); let r = c.r; while (r > 0 && H(c.x + s * r, c.z + k * r) < 0.8) r -= 2; if (r <= 0) continue; const x0 = c.x + s * r, z0 = c.z + k * r; let gx = 0, gz = 0;
+    for (let q = 0; q < 12; q++) { const t = (q / 12) * 6.283; for (const d of [14, 28]) { const y = clamp(H(x0 + Math.sin(t) * d, z0 + Math.cos(t) * d), -8, 4); gx -= Math.sin(t) * y; gz -= Math.cos(t) * y; } } const yaw = Math.atan2(gx, gz), S = Math.sin(yaw), K = Math.cos(yaw); let o = 0; while (o < 44 && H(x0 + S * o, z0 + K * o) > -4.5) o += 1.5;
+    const x = x0 + S * o, z = z0 + K * o, at = (lx: number, lz: number) => H(x + K * lx + S * lz, z - S * lx + K * lz), land = (lx: number) => { let q = 0; while (q < 60 && at(lx, -q) < 0.8) q += 3; return q; };
+    let sc = Math.abs(i) * 1.2 + Math.max(0, o - 26) + Math.max(0, at(-8, -o - 16) - 5) * 1.6 + Math.abs(land(-22) - o) + Math.abs(land(10) - o); for (const lx of [-12, 0, 12, 26]) for (const lz of [10, 26, 48, 76, 108]) sc += Math.max(0, at(lx, lz) + 8) * 2; if (sc < best) { best = sc; out = { x, z, yaw }; }
+  } return out;
+}
 /** La isla sobre la que se levanta un puerto guardado. */
-export function isleOf(arch: Archipelago, p: { x: number; z: number }): Cell | null { let b: Cell | null = null, d = 1e9; const a = Math.round(p.x / 950), k = Math.round(p.z / 950); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const c = arch.cell(a + i, k + j); if (c) { const q = Math.hypot(c.x - p.x, c.z - p.z) - c.r; if (q < d) { d = q; b = c; } } } return b; }
+export const isleOf = (arch: Archipelago, p: { x: number; z: number }): Cell | null => closest((a, b) => arch.cell(a, b), p.x, p.z);
 
 interface Block { mesh: THREE.Mesh; u: ShipUniforms }
 /** Puerto fundado por el jugador: escollera de piedra, muelle que crece con el barco, edificio de su oficio y casas que llegan con las mejoras. */
