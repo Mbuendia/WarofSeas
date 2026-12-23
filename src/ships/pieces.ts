@@ -18,7 +18,7 @@ class Buf { a: Float32Array; n = 0; constructor(public size: number, cap = 4096)
   done() { return this.a.slice(0, this.n); } }
 
 /** La tripulación no vuela a su sitio como una tabla: aparece de pie. */
-const CREW = new Set(['marinero', 'remero', 'timonel', 'ballestero', 'artillero', 'pirata', 'carpintero', 'capitan']);
+const CREW = new Set(['marinero', 'remero', 'timonel', 'ballestero', 'artillero', 'pirata', 'carpintero']);
 /** Constructor de piezas. Cada pieza lleva orden de montaje, semilla y etiqueta, así puede volar a su sitio o saltar en pedazos. */
 export class PB {
   pos = new Buf(3); nor = new Buf(3); uv = new Buf(2); col = new Buf(3); mat = new Buf(4); piv = new Buf(3); inf = new Buf(4); rig = new Buf(4); idx: number[] = [];

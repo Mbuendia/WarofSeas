@@ -19,13 +19,19 @@ const CRIES = ['«¡Que no, que no, que ese barco no tiene a nadie vivo!»', '«
 const NAME = 'Esmeralda Negra', SHADE = 'La sombra de la Esmeralda', DESERTER = 'Desertor de la Esmeralda';
 /** Metros a los que asoma, segundos de presagio antes de verla y profundidad a la que se esconde. */
 const FAR = 330, OMEN = 6;
+/** Segundos de más que se queda la cámara con el capitán, y lo que dura toda la escena. La música `acecho` está medida sobre OMEN y ESCENA: si cambian, hay que rehacerla. */
+const RETRATO = 4, ESCENA = 11.2 + RETRATO;
+/** Focos del retrato: color, fuerza y sitio respecto al capitán. */
+const RETRATISTA: [string, number, number, number, number][] = [['#fff0de', 34, -2.6, 3.9, 3.5], ['#46ffb4', 55, 2.7, 3.2, -2.3], ['#a8ccff', 75, -2.6, 4.2, -2.6], ['#a9cbe0', 20, 2.6, 1.6, 3]];
+/** Lo que se oye en la escena además de la música: segundo, sonido, fuerza y tono. */
+const RUIDOS: [number, string, number, number][] = [[2.6, 'gemido', 1.6, 0.8], [3.9, 'grito', 0.95, 1.05], [5.1, 'llamarada', 0.9, 0.8], [6, 'crujido', 1.5, 0.6], [7.5, 'crujido', 1.2, 0.75]];
 type Phase = 'nada' | 'presagio' | 'acecho' | 'ida';
 interface Bot { m: THREE.Mesh; x: number; z: number; t: number }
 
 /** La Esmeralda Negra en la mar: cómo aparece, cómo te acecha y los restos que va dejando por el mundo. */
 export class Aparicion {
   phase: Phase = 'nada'; v: Vessel | null = null; root = new THREE.Group(); /** Segundos que faltan para que se rinda. */ left = 0; /** Texto y avance que se ven en la mira. */ gauge: { a: string; b: string; k: number } | null = null; /** Círculo de una astilla cercana. */ ring: { x: number; z: number; r: number } | null = null;
-  /** Otra escena pide que caiga la noche. */ call = false; private t = 0; private torch = 0; private cry = 0; private volley = 0; private plunge = 0; private under = 0; private side = 1; private bearing = 0; private flot: Bot | null = null; private flotT = 25; private desT = 40; private haul = 0; private told = 0; private at: Pt = [0, 0]; private mistA = 0; private raft: THREE.BufferGeometry | null = null; private last = -1;
+  /** Otra escena pide que caiga la noche. */ call = false; private t = 0; private torch = 0; private cry = 0; private volley = 0; private plunge = 0; private under = 0; private side = 1; private bearing = 0; private flot: Bot | null = null; private flotT = 25; private desT = 40; private haul = 0; private told = 0; private at: Pt = [0, 0]; private mistA = 0; private raft: THREE.BufferGeometry | null = null; private last = -1; private foco = 0;
   constructor(private g: Game) {}
   /** Está ocurriendo: el mar se vacía y no sale nadie más. */
   get on() { return this.phase === 'presagio' || this.phase === 'acecho'; }
@@ -38,26 +44,29 @@ export class Aparicion {
   private place(): Pt | null { const g = this.g, p = g.player.pos; for (let i = 0; i < 24; i++) { const a = g.player.body.yaw + (R() - 0.5) * (0.6 + i * 0.25), x = p.x + Math.sin(a) * FAR, z = p.z + Math.cos(a) * FAR; if (isNew(g.save, x, z) && !g.blocked(x, z, 70) && !g.blocked((x + p.x) / 2, (z + p.z) / 2, 50)) return [x, z]; } return null; }
   /** Empieza el presagio. Devuelve falso si ahora no puede ser. */
   begin(): boolean {
-    const g = this.g; if (this.phase !== 'nada' || g.mode !== 'mar' || g.boss || !g.player.alive) return false; const sp = g.enemySpec(this.kind()); if (!ready(sp)) { void warm(sp); return false; } const at = this.place(); if (!at) return false;
-    this.at = at; this.phase = 'presagio'; this.t = 0; this.cry = 4.5; this.torch = 0; const p = g.player.pos; g.sky.omenAz = Math.atan2(at[0] - p.x, at[1] - p.z); g.ui.zone('Se apaga el sol', 'Las gaviotas se han ido'); g.audio.play('campana', null, 0.5, 0.5); g.audio.play('viento', null, 1, 0.6); this.flee(); return true;
+    const g = this.g; if (this.phase !== 'nada' || g.mode !== 'mar' || g.boss || !g.player.alive) return false; const sp = g.enemySpec(this.kind()); if ([ready(sp), g.modelo('capitan'), g.audio.pide('acecho')].includes(false)) { void warm(sp); return false; } const at = this.place(); if (!at) return false;
+    this.at = at; this.phase = 'presagio'; this.t = 0; this.cry = 4.5; this.torch = 0; const p = g.player.pos; g.sky.omenAz = Math.atan2(at[0] - p.x, at[1] - p.z); g.ui.zone('Se apaga el sol', 'Las gaviotas se han ido'); g.audio.banda('acecho'); g.audio.play('campana', null, 0.5, 0.5); g.audio.play('viento', null, 1, 0.6); this.flee(); return true;
   }
   private flee() { const g = this.g; for (const e of g.enemies) if (e !== this.v && e.alive) { e.ai.foe = null; e.ai.mode = 'huida'; } }
   private rise() {
-    const g = this.g, p = g.player, k = this.kind(), e = g.spawn(true, k, w.set(this.at[0], 0, this.at[1]).clone()); if (!e) { this.end(); return; } appeared(g.save, ...this.at); g.persist(); this.v = g.boss = e; e.hp = e.hpMax = k.hp; const a = Math.atan2(p.pos.x - e.pos.x, p.pos.z - e.pos.z); e.body.place(e.pos.x, e.pos.z, a - 0.5); e.deep = 46; this.under = 1; this.plunge = -1; this.left = SURVIVE; this.phase = 'acecho'; this.t = 0; this.volley = 13; this.side = R() < 0.5 ? 1 : -1; this.bearing = 0;
-    if (g.sim) return; const far = p.L * 0.9 + 14, y0 = Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z), B = bridge(EMERALD);
+    const g = this.g, p = g.player, k = this.kind(), e = g.spawn(true, k, w.set(this.at[0], 0, this.at[1]).clone()); if (!e) { this.end(); return; } appeared(g.save, ...this.at); g.persist(); this.v = g.boss = e; e.hp = e.hpMax = k.hp; const a = Math.atan2(p.pos.x - e.pos.x, p.pos.z - e.pos.z); e.body.place(e.pos.x, e.pos.z, a - 0.5); e.deep = 46; this.under = 1; this.plunge = -1; this.left = SURVIVE; this.phase = 'acecho'; this.t = 0; this.volley = 13 + RETRATO; this.side = R() < 0.5 ? 1 : -1; this.bearing = 0;
+    g.audio.banda('acecho', OMEN); if (g.sim) return; const far = p.L * 0.9 + 14, y0 = Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z), B = bridge(EMERALD), da = p.body.yaw - y0, ancho = 5 + (p.L * Math.abs(Math.sin(da))) / 2 + p.B * 1.1 * Math.abs(Math.cos(da)); // `ancho`: lo que se aparta la cámara para que tus velas no tapen el horizonte
     // de la luna al horizonte, a lo largo de las antorchas y al fin su capitán
-    g.play({ dur: 11.2, cam: (t, P0, T0) => {
-      if (t < 5) { const q = smooth(0.8, 3.4, t), el = lerp(0.62, 0.035, q), s = Math.sin(y0), c = Math.cos(y0); P0.set(p.pos.x - s * far + c * 9, 5 + p.d.F + p.L * 0.12, p.pos.z - c * far - s * 9); T0.set(P0.x + s * 100 * Math.cos(el), P0.y + Math.sin(el) * 100, P0.z + c * 100 * Math.cos(el)); return lerp(56, 26, smooth(2.6, 5, t)); }
+    const cap = e.view.capitan!; let oye = 0, posa = false; cap.alCerrar = () => { if (this.foco > 0) g.audio.play('pinza', null, 0.55); };
+    g.play({ dur: ESCENA, cam: (t, P0, T0) => {
+      for (; t >= RUIDOS[oye]?.[0]; oye++) g.audio.play(RUIDOS[oye][1], null, RUIDOS[oye][2], RUIDOS[oye][3]);
+      if (t < 5) { const q = smooth(1, 3.5, t), el = lerp(0.78, 0.035, q), s = Math.sin(y0), c = Math.cos(y0); P0.set(p.pos.x - s * far + c * ancho, 5 + p.d.F + p.L * 0.12, p.pos.z - c * far - s * ancho); T0.set(P0.x + s * 100 * Math.cos(el), P0.y + Math.sin(el) * 100, P0.z + c * 100 * Math.cos(el)); return lerp(56, 26, smooth(2.6, 5, t)); }
       if (t < 8.4) { const q = (t - 5) / 3.4; e.world(v.set(27, 13 - q * 2, lerp(44, 4, q)), P0); e.world(v.set(2, 11, lerp(20, -16, q)), T0); P0.y = Math.max(P0.y, 3); return 48; }
-      const q = (t - 8.4) / 2.8; e.world(v.set(B[0] + 1.4 - q * 0.8, B[1] + 2.6, B[2] + 6.2 - q * 1.5), P0); e.world(v.set(B[0], B[1] + 2.75, B[2]), T0); return 36;
-    }, end: () => { g.ui.zone(k.name, crowned(g.save) ? 'Davy Jonás quiere su barco de vuelta' : 'Davy Jonás no hace prisioneros. Aguanta hasta que se canse'); g.yaw = Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z); } });
+      // sube desde la pinza, que se cierra con el segundo golpe de la música, hasta la cara y se le acerca
+      const s = t - 8.4, q = smooth(0.2, 6.2, s), a = lerp(0.8, 0.14, q), D = lerp(5.6, 3, q); if (!posa) { posa = true; cap.chasca(1.4); } this.foco = smooth(0, 0.6, s); cap.furia = smooth(0.3, 1.6, s) * (1 - smooth(4, 6, s)); e.world(v.set(B[0] + Math.sin(a) * D, B[1] + lerp(2.5, 2.9, q), B[2] + Math.cos(a) * D), P0); e.world(v.set(B[0] + lerp(0.25, 0, q), B[1] + lerp(1.75, 2.8, smooth(0.6, 4.6, s)), B[2]), T0); return lerp(42, 34, q);
+    }, end: () => { g.audio.banda('acecho', OMEN + ESCENA); this.foco = 0; cap.furia = 0; g.ui.zone(k.name, crowned(g.save) ? 'Davy Jonás quiere su barco de vuelta' : 'Davy Jonás no hace prisioneros. Aguanta hasta que se canse'); g.yaw = Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z); } });
   }
   /** Se acaba el encuentro sin premio: volverá otro día y en otro sitio. */
   fail(why: 'muerte' | 'puerto') { if (!this.on) return; if (why === 'puerto') this.g.ui.toast('La Esmeralda Negra se hunde en la bruma. Volverá'); this.end(); }
-  private end() { const g = this.g; if (this.v) { if (g.boss === this.v) g.boss = null; if (this.v.alive) this.v.dispose(); this.v = null; } g.esp.arpones.clear(); this.phase = 'nada'; this.gauge = null; g.cine = null; }
+  private end() { const g = this.g; g.audio.calla(); if (this.v) { if (g.boss === this.v) g.boss = null; if (this.v.alive) this.v.dispose(); this.v = null; } g.esp.arpones.clear(); this.phase = 'nada'; this.gauge = null; this.foco = 0; g.cine = null; }
   /** Has aguantado, o la has mandado al fondo. */
   private reward(slain: boolean) {
-    const g = this.g, e = this.v!, p = g.player, own = crowned(g.save); this.phase = 'ida'; this.t = 0; this.gauge = null; g.boss = null; g.esp.arpones.clear(); g.audio.play('campana'); g.audio.play('listo'); if (!slain) { g.audio.play('gemido', e.pos, 1.4); this.plunge = 1; }
+    const g = this.g, e = this.v!, p = g.player, own = crowned(g.save); this.phase = 'ida'; this.t = 0; this.gauge = null; g.boss = null; g.esp.arpones.clear(); g.audio.calla(4); g.audio.play('campana'); g.audio.play('listo'); if (!slain) { g.audio.play('gemido', e.pos, 1.4); this.plunge = 1; }
     if (endured(g.save, this.wrecks())) { g.persist(); g.ui.zone(`Receta: ${NAME}`, slain ? 'Al hundirse suelta un pergamino empapado' : '«Nadie aguanta tanto.» Davy Jonás te tira un pergamino'); if (slain) { g.gain('jiron', 1, e.pos); g.gain('doblon', 1, e.pos); } this.told = 7; this.flotT = 14; this.desT = 45; }
     else { g.award(Math.max(4000, g.save.rate * (own ? 150 : 60)) * (slain ? 3 : 1), v.copy(p.pos).setY(p.pos.y + p.d.F + 6)); g.ui.zone(slain ? 'La sombra se deshace' : 'La sombra se retira', slain ? 'Davy Jonás paga al vencedor' : 'Davy Jonás paga lo que apostó'); g.persist(); }
   }
@@ -91,7 +100,7 @@ export class Aparicion {
     const near = 95 + e.L * 0.3; if (D < near * 1.5) { const er = clamp((D - near) / near, -1, 1); if (Math.abs(wrapPi(b.yaw - to)) < 0.25) this.side = this.side || 1; want = to + this.side * (Math.PI / 2 - er * 1.1); thr = 0.75; }
     const look = 40 + e.L + b.speed * 4, ax = e.pos.x + Math.sin(b.yaw) * look, az = e.pos.z + Math.cos(b.yaw) * look; for (const i of g.arch.near(ax, az, [])) if (Math.hypot(i.x - ax, i.z - az) < i.r + e.B + 20) { const t = Math.atan2(e.pos.x - i.x, e.pos.z - i.z); want = t + Math.sign(wrapPi(b.yaw - t) || 1) * 1.2; break; }
     e.steer = damp(e.steer, clamp(wrapPi(want - b.yaw) * 1.8, -1, 1), 3, dt); const k = e.kind!; b.vmax = g.cine ? 5 : k.speed * (D > 260 ? 1.5 : 1) * thr; b.thrust = thr; b.turn = 0.62; b.accel = 5; e.furl = sunk ? 0.2 : 1; for (const q of b.pts) q.flood = 0;
-    if ((this.volley -= dt) <= 0 && !g.cine && this.under < 0.15 && D < 190 && this.t > 13) { this.volley = 5.2 + R() * 1.6; g.esp.arpones.throw({ from: e, to: [p], dmg: (p.hpMax * (0.0135 + g.st.regen)) / Math.sqrt(g.st.armor || 1), mine: false, n: 6, speed: 58, range: 200, miss: 3 + D * 0.05 + p.body.speed * 1.4 }); }
+    if ((this.volley -= dt) <= 0 && !g.cine && this.under < 0.15 && D < 190 && this.t > 13 + RETRATO) { this.volley = 5.2 + R() * 1.6; g.esp.arpones.throw({ from: e, to: [p], dmg: (p.hpMax * (0.0135 + g.st.regen)) / Math.sqrt(g.st.armor || 1), mine: false, n: 6, speed: 58, range: 200, miss: 3 + D * 0.05 + p.body.speed * 1.4 }); }
   }
   private surface(e: Vessel) { const g = this.g, p = g.player; for (let i = 0; i < 16; i++) { const a = p.body.yaw + (R() < 0.5 ? 1 : -1) * (0.7 + R() * 0.9 + i * 0.1), d = 105 + R() * 35, x = p.pos.x + Math.sin(a) * d, z = p.pos.z + Math.cos(a) * d; if (g.blocked(x, z, 45)) continue; e.body.place(x, z, p.body.yaw + (R() - 0.5)); break; } this.plunge = -1; this.volley = Math.max(this.volley, 2.4); g.audio.play('chapuzon', e.pos, 1.6, 0.5); g.audio.play('gemido', e.pos, 1.2, 1.2); g.shake(0.25); }
   /** El mar hierve donde sube o baja. */
@@ -107,6 +116,12 @@ export class Aparicion {
   /** Presta las luces del puerto a las antorchas que se ven más cerca. Su número no puede cambiar. */
   lights(L: THREE.PointLight[], c: THREE.Vector3, t: number): boolean {
     const g = this.g, e = this.v && this.phase !== 'nada' ? this.v : g.cursed && g.sky.night > 0.25 ? g.player : null; if (!e || e.dead || e.deep > 10 || e.pos.distanceTo(c) > 420) return false; const k = e === g.player ? g.sky.night : this.torch * (1 - this.under), F = this.points(e).map(p => e.world(v.set(p[0], p[1] + 0.8, p[2]), new THREE.Vector3())).sort((a, b) => a.distanceToSquared(c) - b.distanceToSquared(c)); L.forEach((l, i) => { l.position.copy(F[i * 2] ?? F[0]); l.intensity = 95 * k * (0.85 + 0.15 * Math.sin(t * 13 + i * 2.4) * Math.sin(t * 7.1 + i)); }); return true;
+  }
+
+  /** Luz de retrato para su capitán: farol cálido delante, resplandor verde y luna a la espalda. Usa las luces del puerto, que recuperan su color en cada fotograma. */
+  posa(L: THREE.PointLight[]) {
+    const e = this.v; if (!e || !this.g.cine || this.foco < 0.01) return; const B = bridge(EMERALD);
+    RETRATISTA.forEach(([c, i, x, y, z], k) => { L[k].color.set(c); L[k].intensity = i * this.foco; e.world(v.set(B[0] + x, B[1] + y, B[2] + z), L[k].position); });
   }
 
   // ---------- restos ----------

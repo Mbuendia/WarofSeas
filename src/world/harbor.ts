@@ -25,6 +25,8 @@ export function muelle(b: PB, z0: number, z1: number) {
   for (const x of [px0 + 0.5, (px0 + px1) / 2, px1 - 0.5]) for (let z = z0; z < z1; z += 8.8) b.piece('viga', 0, C.robleOsc, () => b.beam([x, py - 0.13, z], [x, py - 0.13, Math.min(z1, z + 8.8)], 0.2, 0.2));
   for (let z = z0; z < z1; z += 0.34) b.piece('tablon', 0, b.r() < 0.12 ? C.roble : C.cubierta, () => { const j = (b.r() - 0.5) * 0.22; b.beam([px0 - 0.05 + j, py + 0.02 + b.r() * 0.02, z], [px1 + 0.05 + j, py + 0.02 + b.r() * 0.02, z + (b.r() - 0.5) * 0.02], 0.3, 0.07, [0, 1, 0]); });
 }
+/** Color de los faroles del puerto, que son las luces que se prestan por todo el mapa. */
+export const FAROL = '#ff9a45';
 export interface Harbor { root: THREE.Group; smokes: V3[]; fires: V3[]; lights: THREE.PointLight[]; stack: V3; spots: Record<string, V3>; scaffold: THREE.Mesh | null; root2: THREE.Group }
 export function buildHarbor(): Harbor {
   const root = new THREE.Group(), tm = terrainMaterial(false), land = new THREE.Mesh(heightMesh(620, 210, (x, z) => homeH(x, z - 110), 1.45), tm); land.position.z = -110; land.receiveShadow = land.castShadow = true; root.add(land);
@@ -65,7 +67,7 @@ export function buildHarbor(): Harbor {
   root.add(staticMesh(b, false));
   const clear = (x: number, z: number) => { if (Math.abs(x - SLIP_X) < 21 && z > -135) return false; if (z > -30 && Math.abs(x) < 80) return Math.hypot(x, z) > 1e9; return !V.some(v => Math.hypot(v[0] - x, v[1] - z) < 9) && Math.hypot(x + 40, z + 88) > 20; };
   const grove = scatter((x, z) => homeH(x, z - 110), 200, 430, 3, [0, 0, 1, 1, 3, 3, 2], (x, z) => clear(x, z - 110)).map(s => ({ ...s, z: s.z - 110 })); for (const [x, z, k] of [[-12.5, -10, 2], [17, -8, 2], [-31, -3, 2], [56, -8, 2], [-52, -26, 0], [38, -32, 0], [-36, -28, 1], [20, -40, 1], [66, -16, 2], [-58, -10, 2]]) grove.push({ x, z, y: Y(x, z) - 0.1, k, s: 1.05 }); plant(root, grove, false);
-  const lights = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight('#ff9a45', 0, 26, 1.8); root.add(l); return l; }); const root2 = new THREE.Group(); root.add(root2);
+  const lights = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight(FAROL, 0, 26, 1.8); root.add(l); return l; }); const root2 = new THREE.Group(); root.add(root2);
   return { root, smokes, fires, lights, stack: [ax - 3.4, ay + 1.6, az], spots: { astillero: [SLIP_X, 4, -10], arsenal: [fx + 1.5, fy + 1.6, fz], veleria: [vx - 2, Y(vx, vz) + 3, vz], taberna: [tx, ty + 2.5, tz], cartografo: [cx, cy + 15, cz] }, scaffold: null, root2 };
 }
 /** Andamios a medida del casco que toca construir. */

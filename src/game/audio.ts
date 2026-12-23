@@ -1,15 +1,23 @@
 import * as THREE from 'three';
 import { Music, type Mood } from './music';
 import { Songs } from './songs';
-/** Todo el sonido se sintetiza menos las canciones cantadas, que están en public/musica. */
+import { Bandas, type Pieza } from './bandas';
+/** Todo el sonido se sintetiza menos las canciones cantadas y la música de las escenas, que están en public/musica. */
+/** Volumen de la música de las escenas respecto al que elige el jugador. */
+const FUERZA = 1.1;
 export class Audio2 {
-  private c: AudioContext | null = null; private master!: GainNode; private noise!: AudioBuffer; private sea!: GainNode; private wind!: GainNode; private music: Music | null = null; private rev!: ConvolverNode; vol = 0.7; ear = new THREE.Vector3(); right = new THREE.Vector3(1, 0, 0); mood: Mood = 'puerto'; readonly cantadas = new Songs(new Audio()); private songs = 0.7; private last = new Map<string, number>();
+  private c: AudioContext | null = null; private master!: GainNode; private noise!: AudioBuffer; private sea!: GainNode; private wind!: GainNode; private music: Music | null = null; private bandas: Bandas | null = null; private rev!: ConvolverNode; vol = 0.7; ear = new THREE.Vector3(); right = new THREE.Vector3(1, 0, 0); mood: Mood = 'puerto'; readonly cantadas = new Songs(new Audio()); private songs = 0.7; private last = new Map<string, number>();
   start() { if (this.c) { this.cantadas.wake(); if (this.c.state !== 'running' && !document.hidden) void this.c.resume(); return; } const A = window.AudioContext; if (!A) return; const c = (this.c = new A()); this.master = c.createGain(); this.master.gain.value = this.vol; const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; this.master.connect(comp).connect(c.destination);
     this.noise = c.createBuffer(1, c.sampleRate * 3, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const ir = c.createBuffer(2, c.sampleRate * 2.4, c.sampleRate); for (let k = 0; k < 2; k++) { const e = ir.getChannelData(k); for (let i = 0; i < e.length; i++) e[i] = (Math.random() * 2 - 1) * (1 - i / e.length) ** 3.2; } this.rev = c.createConvolver(); this.rev.buffer = ir; const rg = c.createGain(); rg.gain.value = 0.28; this.rev.connect(rg).connect(this.master);
-    const loop = (f: number, q: number, type: BiquadFilterType, lfo: number, dep: number) => { const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = 0.7; const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = c.createGain(), l = c.createOscillator(), lg = c.createGain(); l.frequency.value = lfo; lg.gain.value = dep; l.connect(lg).connect(b.frequency); s.connect(b).connect(g).connect(this.master); s.start(); l.start(); g.gain.value = 0; return g; }; this.sea = loop(420, 0.4, 'lowpass', 0.11, 210); this.wind = loop(780, 1.6, 'bandpass', 0.07, 330); this.music = new Music(c, this.master, this.rev); this.music.out.gain.value = this.songs; if (location.protocol !== 'file:') this.cantadas.wire(c, this.master); this.cantadas.wake(); }
+    const loop = (f: number, q: number, type: BiquadFilterType, lfo: number, dep: number) => { const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = 0.7; const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = c.createGain(), l = c.createOscillator(), lg = c.createGain(); l.frequency.value = lfo; lg.gain.value = dep; l.connect(lg).connect(b.frequency); s.connect(b).connect(g).connect(this.master); s.start(); l.start(); g.gain.value = 0; return g; }; this.sea = loop(420, 0.4, 'lowpass', 0.11, 210); this.wind = loop(780, 1.6, 'bandpass', 0.07, 330); this.music = new Music(c, this.master, this.rev); this.music.out.gain.value = this.songs; this.bandas = new Bandas(c, this.master); this.bandas.out.gain.value = this.songs * FUERZA; if (location.protocol !== 'file:') this.cantadas.wire(c, this.master); this.cantadas.wake(); }
   setVol(v: number) { this.vol = v; if (this.c) this.master.gain.setTargetAtTime(v, this.c.currentTime, 0.05); }
   /** Volumen de la música y si se quieren canciones cantadas o solo las melodías. */
-  setMusic(v: number, voces: boolean) { this.songs = v; this.cantadas.set(voces, v); if (this.c) this.music?.out.gain.setTargetAtTime(v, this.c.currentTime, 0.1); }
+  setMusic(v: number, voces: boolean) { this.songs = v; this.cantadas.set(voces, v); if (!this.c) return; this.music?.out.gain.setTargetAtTime(v, this.c.currentTime, 0.1); this.bandas?.out.gain.setTargetAtTime(v * FUERZA, this.c.currentTime, 0.1); }
+  /** Música de una escena: se pide con tiempo (verdadero si no hay nada que esperar), se pone en el segundo que toque y se apaga. Mientras suena callan las demás. */
+  pide(k: Pieza) { return this.songs <= 0 || (this.bandas?.pide(k) ?? true); }
+  espera(k: Pieza) { return this.bandas?.espera(k) ?? Promise.resolve(); }
+  banda(k: Pieza, s = 0) { this.bandas?.pon(k, s); }
+  calla(s?: number) { this.bandas?.calla(s); }
   /** Con la pestaña o la aplicación en segundo plano no suena nada. */
   hush(off: boolean) { this.cantadas.hush(off); if (this.c) void (off ? this.c.suspend() : this.c.resume()); }
   private burst(t: number, dur: number, f0: number, f1: number, type: BiquadFilterType, q: number, g: number, out: AudioNode, rate = 1) { const c = this.c!, s = c.createBufferSource(); s.buffer = this.noise; s.playbackRate.value = rate; const b = c.createBiquadFilter(); b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f0, t); b.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); const a = c.createGain(); a.gain.setValueAtTime(0.0001, t); a.gain.exponentialRampToValueAtTime(g, t + 0.004); a.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(b).connect(a).connect(out); s.start(t, Math.random() * 2, dur + 0.05); }
@@ -45,6 +53,7 @@ export class Audio2 {
       case 'misil': this.burst(t, 1.5, 420 * r, 3200, 'bandpass', 0.8, 0.8, o, 0.4); this.burst(t, 0.5, 900 * r, 90, 'lowpass', 0.7, 0.9, o); break;
       case 'arpon': this.tone(t, 0.22, 210 * r, 60, 'sawtooth', 0.4, o); this.burst(t, 0.5, 900 * r, 3600, 'bandpass', 1.6, 0.5, o); this.tone(t, 0.7, 880 * r, 300 * r, 'sine', 0.09, o, 0.05); break;
       case 'cadena': for (let i = 0; i < 9; i++) { const q = t + i * 0.045 + Math.random() * 0.03; this.burst(q, 0.05, (3200 + Math.random() * 2600) * r, 1800, 'bandpass', 7, 0.5, o); this.tone(q, 0.07, (1500 + Math.random() * 900) * r, 1300 * r, 'triangle', 0.07, o); } break;
+      case 'pinza': this.burst(t, 0.04, 2600 * r, 1100, 'bandpass', 3, 1.3, o); this.tone(t, 0.06, 540 * r, 180, 'triangle', 0.7, o); this.burst(t + 0.05, 0.12, 1500 * r, 500, 'bandpass', 4, 0.6, o); break;
       case 'gemido': for (const [q, d] of [[62, 0], [65.5, 0.2], [93, 0.5]]) this.tone(t + d, 3.4 - d, q * r * 1.25, q * r * 0.72, 'sawtooth', 0.17, o, 1.1); this.burst(t, 3.2, 300 * r, 130, 'bandpass', 5, 0.7, o, 0.5); break;
       case 'grito': this.scream(t, r, o); break;
       case 'cohete': this.burst(t, 0.9, 700, 2800, 'bandpass', 3, 0.22, o); break;
@@ -58,5 +67,5 @@ export class Audio2 {
     for (const [hz, q, g] of [[820, 7, 1.1], [1280, 9, 0.8], [2750, 9, 0.35]]) { const b = c.createBiquadFilter(), a = c.createGain(); b.type = 'bandpass'; b.frequency.value = hz * (0.92 + r * 0.08); b.Q.value = q; a.gain.value = g; src.connect(b).connect(a).connect(env); } this.burst(t, dur * 0.9, 1900, 1300, 'bandpass', 1.6, 0.12, out);
   }
   /** Viento, mar y música según lo que pasa. */
-  update(sea: number, speed: number) { const c = this.c; if (!c) return; const t = c.currentTime; this.sea.gain.setTargetAtTime(0.10 + sea * 0.11 + speed * 0.05, t, 0.6); this.wind.gain.setTargetAtTime(0.012 + sea * 0.03, t, 0.8); if (this.music) { const tenso = this.mood === 'presagio'; this.cantadas.tense(tenso); this.music.mood = this.mood; if (this.songs > 0 && (tenso || !this.cantadas.ok)) this.music.tick(t + 0.25); } }
+  update(sea: number, speed: number) { const c = this.c; if (!c) return; const t = c.currentTime; this.sea.gain.setTargetAtTime(0.10 + sea * 0.11 + speed * 0.05, t, 0.6); this.wind.gain.setTargetAtTime(0.012 + sea * 0.03, t, 0.8); if (this.music) { const escena = !!this.bandas?.cual, tenso = escena || this.mood === 'presagio'; this.cantadas.tense(tenso); this.music.mood = this.mood; if (this.songs > 0 && !escena && (tenso || !this.cantadas.ok)) this.music.tick(t + 0.25); } }
 }

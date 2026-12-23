@@ -3,7 +3,8 @@ import { MAXH, pieceDepth, pieceMaterial, sailMaterial, shipUniforms, type ShipU
 import { clamp, damp, lerp, smooth, wrapPi } from '../render/shared';
 import { waterH, type Water } from '../render/water';
 import { Body } from './body';
-import { build, dims, type Built, type Slot, type Spec } from './build';
+import { bridge, build, dims, type Built, type Slot, type Spec } from './build';
+import { Personaje } from './personaje';
 
 const cache = new Map<string, Built>();
 export const specKey = (s: Spec) => JSON.stringify({ cls: s.cls, faction: s.faction, weapon: s.weapon, guns: s.guns, age: s.age, armor: s.armor, ram: s.ram, sails: s.sails, crewless: !!s.crewless, rig: s.rig });
@@ -16,11 +17,11 @@ const v = new THREE.Vector3(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(
 interface MastState { hp: number; broken: boolean; ang: number; vel: number; ax: number; az: number; gone: boolean; t: number }
 /** Barco visible: malla de piezas, velas, tapa contra el agua y estado de los daños. */
 export class ShipView {
-  root = new THREE.Group(); u: ShipUniforms; b: Built; hull: THREE.Mesh; sails: THREE.Mesh; lid: THREE.Mesh; masts: MastState[] = []; lights: THREE.PointLight[] = []; furl = 0; rowPhase = Math.random() * 6; own: THREE.BufferGeometry | null = null; scale = 1; /** Rumbo al que apuntan las torres, relativo a la proa; null = en reposo. */ aimYaw: number | null = null; /** Cuánto debe girar cada pieza sobre su sitio para apuntar. */ swing: number[] = []; drive = 0;
+  root = new THREE.Group(); u: ShipUniforms; b: Built; hull: THREE.Mesh; sails: THREE.Mesh; lid: THREE.Mesh; masts: MastState[] = []; lights: THREE.PointLight[] = []; furl = 0; rowPhase = Math.random() * 6; own: THREE.BufferGeometry | null = null; scale = 1; /** Rumbo al que apuntan las torres, relativo a la proa; null = en reposo. */ aimYaw: number | null = null; /** Cuánto debe girar cada pieza sobre su sitio para apuntar. */ swing: number[] = []; drive = 0; /** Davy Jonás, si manda él. */ capitan: Personaje | null = null;
   constructor(public spec: Spec, share?: ShipView) {
     const haunt = !!dims(spec.cls).haunt; this.u = shipUniforms(haunt ? 0.94 : spec.age); this.b = share?.b ?? getBuilt(spec); const sm = sailMaterial(this.u, spec.faction, haunt);
     this.hull = new THREE.Mesh(this.b.geo, pieceMaterial(this.u)); this.hull.customDepthMaterial = pieceDepth(this.u); this.sails = new THREE.Mesh(this.b.sails, sm.mat); this.sails.customDepthMaterial = sm.depth;
-    for (const m of [this.hull, this.sails]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } this.lid = new THREE.Mesh(this.b.lid, lidMat); this.lid.renderOrder = 3; this.lid.frustumCulled = false; this.root.add(this.hull, this.sails, this.lid); this.initMasts();
+    for (const m of [this.hull, this.sails]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } this.lid = new THREE.Mesh(this.b.lid, lidMat); this.lid.renderOrder = 3; this.lid.frustumCulled = false; this.root.add(this.hull, this.sails, this.lid); if (haunt && spec.faction === 'pirata') this.root.add((this.capitan = new Personaje('capitan', bridge(spec.cls), 1.55, this.u.uSplit)).root); this.initMasts();
   }
   private initMasts() { this.masts = this.b.masts.map(() => ({ hp: 1, broken: false, ang: 0, vel: 0, ax: 1, az: 0, gone: false, t: 0 })); this.u.uMast.value.forEach(m => m.identity()); this.b.turrets.forEach((t, i) => (this.u.uTur.value[i] = t.rest)); this.u.uWet.value = 0.12 + this.b.hull.d.D * 0.1; }
   /** Cambia el barco y deja solo las piezas nuevas pendientes de montar. Con full se monta entero. */
@@ -41,8 +42,8 @@ export class ShipView {
   sailHole(p: THREE.Vector3, rad: number) { const n = this.u.uSHN.value, i = n < 16 ? n : Math.floor(Math.random() * 16); this.u.uSH.value[i].set(p.x, p.y, p.z, rad); if (n < 16) this.u.uSHN.value = n + 1; }
   breakMast(i: number, dirX: number) { const m = this.masts[i]; if (!m || m.broken) return false; m.broken = true; m.ax = (Math.random() - 0.5) * 0.7; m.az = dirX > 0 ? -1 : 1; m.vel = 0.12; return true; }
   get sailPower() { if (!this.masts.length) return 1; const ok = this.masts.filter(m => !m.broken).length / this.masts.length; return 0.35 + 0.65 * ok; }
-  update(dt: number, o: { row: number; turn: number; furl: number; steer: number; gust: number; onMast?: (i: number, tip: THREE.Vector3) => void }) {
-    const u = this.u; this.furl = damp(this.furl, o.furl, 1.4, dt); u.uFurl.value = 0.06 + 0.94 * this.furl; u.uFill.value = damp(u.uFill.value, 0.35 + 0.65 * o.furl, 1.2, dt); u.uGust.value = o.gust; u.uSteer.value = damp(u.uSteer.value, -o.steer, 5, dt);
+  update(dt: number, o: { row: number; turn: number; furl: number; steer: number; gust: number; /** Dónde está la cámara. */ eye?: THREE.Vector3; onMast?: (i: number, tip: THREE.Vector3) => void }) {
+    if (o.eye) this.capitan?.update(dt, o.eye); const u = this.u; this.furl = damp(this.furl, o.furl, 1.4, dt); u.uFurl.value = 0.06 + 0.94 * this.furl; u.uFill.value = damp(u.uFill.value, 0.35 + 0.65 * o.furl, 1.2, dt); u.uGust.value = o.gust; u.uSteer.value = damp(u.uSteer.value, -o.steer, 5, dt);
     const am = clamp(Math.abs(o.row)); this.rowPhase += dt * (2.2 + am * 2.3) * (o.row < 0 ? -1 : 1) * (am > 0.02 || Math.abs(o.turn) > 0.05 ? 1 : 0); u.uRowT.value = this.rowPhase; const L = clamp(am - o.turn * 0.55 + (am < 0.05 ? 0 : 0), 0, 1), R = clamp(am + o.turn * 0.55, 0, 1); u.uRowA.value.set(damp(u.uRowA.value.x, L, 4, dt), damp(u.uRowA.value.y, R, 4, dt));
     u.uRot.value += this.drive * dt; this.b.turrets.forEach((t, i) => { const rel = this.aimYaw === null ? 0 : clamp(wrapPi(this.aimYaw - t.rest), -2.45, 2.45), a = wrapPi(u.uTur.value[i] - t.rest); u.uTur.value[i] = t.rest + a + clamp(rel - a, -1.5 * dt, 1.5 * dt); });
     const g = u.uGun.value; for (let i = 0; i < g.length; i += 2) { g[i + 1] = damp(g[i + 1], this.swing[i / 2] ?? 0, 7, dt); if (g[i] > 0) g[i] = Math.max(0, g[i] - dt * (g[i] > 0.8 ? 1.1 : 0.55)); }
@@ -60,7 +61,7 @@ export class ShipView {
   private ownS: THREE.BufferGeometry | null = null;
   /** Boca de la pieza en coordenadas del barco, con la torre donde esté. */
   muzzle(s: Slot): [number, number, number] { if (!s.o) return s.p; if (s.t === undefined) { const a = this.u.uGun.value[s.i * 2 + 1], c = Math.cos(a) - 1, n = Math.sin(a); return [s.p[0] + c * s.o[0] + n * s.o[2], s.p[1], s.p[2] - n * s.o[0] + c * s.o[2]]; } const t = this.b.turrets[s.t], a = this.u.uTur.value[s.t], c = Math.cos(a), n = Math.sin(a); return [t.x + c * s.o[0] + n * s.o[2], t.y + s.o[1], t.z - n * s.o[0] + c * s.o[2]]; }
-  dispose() { this.root.removeFromParent(); this.own?.dispose(); this.ownS?.dispose(); (this.hull.material as THREE.Material).dispose(); (this.sails.material as THREE.Material).dispose(); this.hull.customDepthMaterial?.dispose(); this.sails.customDepthMaterial?.dispose(); }
+  dispose() { this.root.removeFromParent(); this.capitan?.dispose(); this.own?.dispose(); this.ownS?.dispose(); (this.hull.material as THREE.Material).dispose(); (this.sails.material as THREE.Material).dispose(); this.hull.customDepthMaterial?.dispose(); this.sails.customDepthMaterial?.dispose(); }
 }
 
 /** Estela: ondas de proa, espuma en las bandas y remolino en popa. */

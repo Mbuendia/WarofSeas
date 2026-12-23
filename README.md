@@ -99,4 +99,6 @@ El equilibrio se toca con cuatro números de `src/core/config.ts`: `GOLD_RATE` (
 
 Las canciones se han hecho con el plan gratuito de [Suno](https://suno.com/), que solo permite usarlas en proyectos que no ganen dinero.
 
+La música de orquesta de las escenas (`public/musica/escenas`) está compuesta para el juego y suena con los instrumentos de [MuseScore General](https://musescore.org/en/handbook/3/soundfonts-and-sfz-files), de S. Christian Collins, Michael Cowgill y Frank Wen, con licencia MIT.
+
 [Three.js](https://threejs.org/), [Vite](https://vite.dev/) y las letras [Grenze y Grenze Gotisch](https://github.com/Omnibus-Type/Grenze) de Omnibus-Type.
