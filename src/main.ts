@@ -10,7 +10,7 @@ const paint = () => new Promise<void>(ok => { const id = setTimeout(ok, 120); re
 async function main() {
   await paint(); await Promise.race([document.fonts.load("600 40px 'Grenze Gotisch Variable'"), new Promise(o => setTimeout(o, 1500))]);
   if (!document.createElement('canvas').getContext('webgl2')) { carga.querySelector('p')!.textContent = 'Este navegador no tiene WebGL2. Prueba con Chrome, Edge o Firefox al día.'; return; }
-  const g = new Game(document.getElementById('c') as HTMLCanvasElement), ui = new Ui(g), bar = carga.querySelector('b')!, txt = carga.querySelector('p')!; let i = 0; for (const s of g.boot()) { txt.textContent = s; bar.style.width = `${(++i / 6) * 100}%`; await paint(); await Promise.race([g.compiled, new Promise(o => setTimeout(o, 15000))]); } g.ready();
+  const g = new Game(document.getElementById('c') as HTMLCanvasElement), ui = new Ui(g), bar = carga.querySelector('b')!, txt = carga.querySelector('p')!; let i = 0; for (const s of g.boot()) { txt.textContent = s; bar.style.width = `${(++i / 7) * 100}%`; await paint(); await Promise.race([g.compiled, new Promise(o => setTimeout(o, 15000))]); } g.ready();
   const dbg = { g, ui, pause: false, run(n: number, dt = 1 / 60, each?: () => void) { for (let k = 0; k < n; k++) { each?.(); g.update(dt); ui.frame(dt); } g.render(); return g.r.info.render.triangles; } }; (window as unknown as { G: typeof dbg }).G = dbg;
   const size = () => { g.resize(); ui.hud.resize(); }; size(); addEventListener('resize', size); g.setMode('titulo');
   // Para desarrollar: ?dev da oro con la tecla O, el piloto automático (G.bot) y capturas (shot).

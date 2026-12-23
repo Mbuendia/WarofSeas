@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SHIPS, WEAPONS, type FactionId } from '../core/config';
+import { SHIPS, WEAPONS, caste, type FactionId } from '../core/config';
 import { clamp, damp, smooth, wrapPi } from '../render/shared';
 import { waterH } from '../render/water';
 import { dims, type Slot, type Spec } from '../ships/build';
@@ -9,7 +9,7 @@ import { Vessel } from './vessel';
 
 const AT = { x: 215, z: 330, yaw: 1.1 }, v = new THREE.Vector3();
 /** Mejor arma que admite un casco. */
-export const bestWeapon = (cls: number) => WEAPONS.reduce((a, w, i) => (w.minShip <= cls ? i : a), 0);
+export const bestWeapon = (cls: number) => WEAPONS.reduce((a, w, i) => (w.minShip <= caste(cls) ? i : a), 0);
 /** Dársena de exposición: cualquier barco del juego, flotando en agua abierta y listo para navegar, disparar o hundirse. */
 export class Gallery {
   on = false; v: Vessel | null = null; spec: Spec = { cls: 0, faction: 'noruega', weapon: 1, guns: 1, age: 0.12, armor: 1, ram: 1, sails: 2 }; yaw = 2.3; pitch = 0.13; zoom = 1; sail = false; building = -1; dur = 1; loading = false; private from: Mode = 'titulo'; private gone = 0; private want = '';

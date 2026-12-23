@@ -18,7 +18,7 @@ export const FACTIONS: Record<FactionId, Faction> = {
   noruega: { id: 'noruega', name: 'Reino de Noruega', motto: 'La proa es el arma', perks: ['Embestida +60 %', 'Velocidad +10 %'], mods: { ram: 1.6, speed: 1.1 }, pattern: 'rayas', sail: '#d9cdb4', accent: '#9c2a22', paint: '#7a2a20' },
   genova: { id: 'genova', name: 'República de Génova', motto: 'Ballesteros de primera', perks: ['Alcance +25 %', 'Recarga 12 % más rápida'], mods: { range: 1.25, reload: 0.88 }, pattern: 'cruz', sail: '#e4ddcb', accent: '#b3251f', paint: '#8d2a22' },
   venecia: { id: 'venecia', name: 'República de Venecia', motto: 'El Arsenal no duerme', perks: ['Todo cuesta un 15 % menos', 'Oro +8 %'], mods: { cost: 0.85, gold: 1.08 }, pattern: 'leon', sail: '#9a2a2e', accent: '#d8a93a', paint: '#6e1f25' },
-  bizancio: { id: 'bizancio', name: 'Imperio bizantino', motto: 'El fuego que no se apaga', perks: ['Cada impacto quema: +35 % de daño en 4 s'], mods: { burn: 0.35 }, pattern: 'cruz', sail: '#5b2a63', accent: '#d9b04a', paint: '#4a2452' },
+  bizancio: { id: 'bizancio', name: 'Imperio bizantino', motto: 'El fuego que no se apaga', perks: ['Cada impacto quema: +35 % de daño en 4 s'], mods: { burn: 0.35 }, pattern: 'cruz', sail: '#5b2a63', accent: '#d9b04a', paint: '#4a2452' },
   aragon: { id: 'aragon', name: 'Corona de Aragón', motto: 'Casco de roble, brazos de hierro', perks: ['Casco +30 % y daño +8 %', 'Reparación el doble de rápida'], mods: { hp: 1.3, regen: 2, dmg: 1.08 }, pattern: 'barras', sail: '#d9ab3c', accent: '#a8231f', paint: '#8a5a1e' },
   almohade: { id: 'almohade', name: 'Califato almohade', motto: 'Llegar antes, irse con todo', perks: ['Velocidad y giro +18 %', 'Botín flotante +30 %'], mods: { speed: 1.18, turn: 1.18, loot: 1.3 }, pattern: 'estrella', sail: '#dfe3d6', accent: '#1f6b4a', paint: '#1d5140' },
   pirata: { id: 'pirata', name: 'Hermandad pirata', motto: '', perks: [], mods: {}, pattern: 'calavera', sail: '#26242a', accent: '#c9c2b2', paint: '#241f22' },
@@ -26,29 +26,73 @@ export const FACTIONS: Record<FactionId, Faction> = {
 };
 export const PLAYABLE: FactionId[] = ['noruega', 'genova', 'venecia', 'bizancio', 'aragon', 'almohade'];
 
+/** Rango de un barco y de su receta, de más corriente a más raro. */
+export type Rank = 'comun' | 'raro' | 'epico' | 'legendario' | 'mitico';
+export const RANKS: Record<Rank, { name: string; color: string }> = {
+  comun: { name: 'Común', color: '#b9c4be' }, raro: { name: 'Raro', color: '#5fb4e8' }, epico: { name: 'Épico', color: '#c08bf0' }, legendario: { name: 'Legendario', color: '#f0bd4d' }, mitico: { name: 'Mítico', color: '#ff6f61' },
+};
+/** Lo que sueltan los señores del mar y la Reina Negra. */
+export type MatId = 'ambar' | 'fuego' | 'plata' | 'alma' | 'caldera' | 'corona' | 'perla';
+export const MATS: { id: MatId; name: string; color: string; from: string }[] = [
+  { id: 'ambar', name: 'Ámbar de tormenta', color: '#e9a23b', from: 'El Jarl de Ámbar, en la Ruta del Ámbar' },
+  { id: 'fuego', name: 'Fuego eterno', color: '#ff6a2a', from: 'La Salamandra, en el Mar de las Galeras' },
+  { id: 'plata', name: 'Plata de corso', color: '#cfd8de', from: 'La Viuda Roja, en el Golfo de los Galeones' },
+  { id: 'alma', name: 'Farol de ánimas', color: '#6fe3b4', from: 'El Holandés Errante, en el Mar Maldito' },
+  { id: 'caldera', name: 'Corazón de caldera', color: '#d9683c', from: 'El Yunque, en las Rutas del Carbón' },
+  { id: 'corona', name: 'Esquirla de la corona negra', color: '#a89ad6', from: 'La Reina Negra' },
+  { id: 'perla', name: 'Perla del abismo', color: '#9ad7ea', from: 'El Ahogado, en el Mar de los Sargazos' },
+];
+/** Barco de receta: solo lo lleva el jugador. Sus números multiplican los del mejor barco de línea que tengas, así que no se queda viejo. */
+export interface Special {
+  /** Barco de línea que hace falta para armarlo y materiales de la receta. */
+  need: number; mats: Partial<Record<MatId, number>>;
+  hp: number; speed: number; turn: number; ram: number; dmg: number;
+  gold?: number; loot?: number; burn?: number; regen?: number; /** Multiplica el daño que recibe. */ armor?: number; /** Parte de los disparos que lo atraviesan sin hacerle nada. */ ghost?: number;
+  /** Lanzadores fijos. */ own?: 'misil' | 'torpedo'; /** Puede sumergirse. */ dive?: boolean;
+  trait: string;
+}
 export interface ShipClass {
+  id: string; rank: Rank; special?: Special;
   name: string; era: string; blurb: string; cost: number;
   hp: number; speed: number; turn: number; accel: number; mass: number;
   guns0: number; gunsMax: number; ram: number;
   /** Calibre que aguanta el casco: multiplica el daño de cada pieza. */
   pow: number;
 }
-export const SHIPS: ShipClass[] = [
-  { name: 'Barca de remos', era: 'Siglo XII', blurb: 'Dos palas, un casco con goteras y muchas ganas.', cost: 0, hp: 40, speed: 6.2, turn: 0.95, accel: 1.5, mass: 1, guns0: 1, gunsMax: 1, ram: 5, pow: 1 },
-  { name: 'Falucho', era: 'Siglo XII', blurb: 'Tu primera vela. Ya no llegas cansado a la pelea.', cost: 55, hp: 120, speed: 8.2, turn: 0.8, accel: 1.35, mass: 3, guns0: 1, gunsMax: 2, ram: 14, pow: 1 },
-  { name: 'Snekkja', era: 'Siglo XII', blurb: 'Casco nórdico tingladillo, remeros y vela cuadra.', cost: 145, hp: 330, speed: 10.2, turn: 0.68, accel: 1.25, mass: 9, guns0: 2, gunsMax: 4, ram: 42, pow: 1 },
-  { name: 'Knarr', era: 'Siglo XII', blurb: 'El mercante de los nórdicos, armado: más manga, más bordo y sitio para catapultas.', cost: 1700, hp: 640, speed: 10.5, turn: 0.6, accel: 1.1, mass: 16, guns0: 2, gunsMax: 5, ram: 74, pow: 1 },
-  { name: 'Coca', era: 'Siglo XIII', blurb: 'Panzuda y alta, con castillos para tu artillería.', cost: 15000, hp: 1250, speed: 10.9, turn: 0.52, accel: 0.98, mass: 26, guns0: 3, gunsMax: 6, ram: 140, pow: 1 },
-  { name: 'Galera', era: 'Siglo XIV', blurb: 'Remos y velas latinas. El espolón vuelve a mandar.', cost: 140000, hp: 3400, speed: 13.2, turn: 0.5, accel: 1.1, mass: 46, guns0: 4, gunsMax: 7, ram: 480, pow: 1 },
-  { name: 'Carraca', era: 'Siglo XV', blurb: 'Tres palos y las primeras bombardas de la mar.', cost: 750000, hp: 10000, speed: 13.4, turn: 0.42, accel: 0.8, mass: 95, guns0: 5, gunsMax: 9, ram: 1150, pow: 1 },
-  { name: 'Galeón', era: 'Siglo XVI', blurb: 'Dos cubiertas de cañones y un castillo de popa dorado.', cost: 8500000, hp: 32000, speed: 14.6, turn: 0.38, accel: 0.75, mass: 170, guns0: 8, gunsMax: 16, ram: 3300, pow: 1 },
-  { name: 'Navío de tres puentes', era: 'Siglo XVIII', blurb: 'Tres cubiertas y más de cien bocas: la línea de batalla es tuya.', cost: 140000000, hp: 110000, speed: 15.4, turn: 0.36, accel: 0.75, mass: 340, guns0: 14, gunsMax: 26, ram: 11000, pow: 1 },
-  { name: 'Fragata de vapor', era: 'Siglo XIX', blurb: 'Ruedas de paletas y caldera. El viento ya no decide.', cost: 2200000000, hp: 340000, speed: 17, turn: 0.38, accel: 0.95, mass: 380, guns0: 14, gunsMax: 27, ram: 34000, pow: 1.35 },
-  { name: 'Fragata blindada', era: '1865', blurb: 'Planchas de hierro sobre el roble y una hélice bajo la popa.', cost: 22000000000, hp: 1.05e6, speed: 17.6, turn: 0.35, accel: 0.85, mass: 560, guns0: 14, gunsMax: 28, ram: 120000, pow: 1.8 },
-  { name: 'Acorazado', era: '1910', blurb: 'Acero de proa a popa y torres que apuntan solas a cualquier banda.', cost: 660000000000, hp: 3.3e6, speed: 19, turn: 0.34, accel: 0.85, mass: 900, guns0: 10, gunsMax: 20, ram: 380000, pow: 3.4 },
-  { name: 'Leviatán', era: 'Fuera de su tiempo', blurb: 'El mayor barco que nadie botará nunca. Los piratas aún no lo saben.', cost: 2700000000000, hp: 1.05e7, speed: 20.5, turn: 0.33, accel: 0.85, mass: 1400, guns0: 12, gunsMax: 24, ram: 1.3e6, pow: 4 },
+const LINEA: ShipClass[] = [
+  { id: 'barca', rank: 'comun', name: 'Barca de remos', era: 'Siglo XII', blurb: 'Dos palas, un casco con goteras y muchas ganas.', cost: 0, hp: 40, speed: 6.2, turn: 0.95, accel: 1.5, mass: 1, guns0: 1, gunsMax: 1, ram: 5, pow: 1 },
+  { id: 'falucho', rank: 'comun', name: 'Falucho', era: 'Siglo XII', blurb: 'Tu primera vela. Ya no llegas cansado a la pelea.', cost: 55, hp: 120, speed: 8.2, turn: 0.8, accel: 1.35, mass: 3, guns0: 1, gunsMax: 2, ram: 14, pow: 1 },
+  { id: 'snekkja', rank: 'comun', name: 'Snekkja', era: 'Siglo XII', blurb: 'Casco nórdico tingladillo, remeros y vela cuadra.', cost: 145, hp: 330, speed: 10.2, turn: 0.68, accel: 1.25, mass: 9, guns0: 2, gunsMax: 4, ram: 42, pow: 1 },
+  { id: 'knarr', rank: 'raro', name: 'Knarr', era: 'Siglo XII', blurb: 'El mercante de los nórdicos, armado: más manga, más bordo y sitio para catapultas.', cost: 1700, hp: 640, speed: 10.5, turn: 0.6, accel: 1.1, mass: 16, guns0: 2, gunsMax: 5, ram: 74, pow: 1 },
+  { id: 'coca', rank: 'raro', name: 'Coca', era: 'Siglo XIII', blurb: 'Panzuda y alta, con castillos para tu artillería.', cost: 15000, hp: 1250, speed: 10.9, turn: 0.52, accel: 0.98, mass: 26, guns0: 3, gunsMax: 6, ram: 140, pow: 1 },
+  { id: 'galera', rank: 'raro', name: 'Galera', era: 'Siglo XIV', blurb: 'Remos y velas latinas. El espolón vuelve a mandar.', cost: 140000, hp: 3400, speed: 13.2, turn: 0.5, accel: 1.1, mass: 46, guns0: 4, gunsMax: 7, ram: 480, pow: 1 },
+  { id: 'carraca', rank: 'epico', name: 'Carraca', era: 'Siglo XV', blurb: 'Tres palos y las primeras bombardas de la mar.', cost: 750000, hp: 10000, speed: 13.4, turn: 0.42, accel: 0.8, mass: 95, guns0: 5, gunsMax: 9, ram: 1150, pow: 1 },
+  { id: 'galeon', rank: 'epico', name: 'Galeón', era: 'Siglo XVI', blurb: 'Dos cubiertas de cañones y un castillo de popa dorado.', cost: 8500000, hp: 32000, speed: 14.6, turn: 0.38, accel: 0.75, mass: 170, guns0: 8, gunsMax: 16, ram: 3300, pow: 1 },
+  { id: 'navio', rank: 'epico', name: 'Navío de tres puentes', era: 'Siglo XVIII', blurb: 'Tres cubiertas y más de cien bocas: la línea de batalla es tuya.', cost: 140000000, hp: 110000, speed: 15.4, turn: 0.36, accel: 0.75, mass: 340, guns0: 14, gunsMax: 26, ram: 11000, pow: 1 },
+  { id: 'vapor', rank: 'legendario', name: 'Fragata de vapor', era: 'Siglo XIX', blurb: 'Ruedas de paletas y caldera. El viento ya no decide.', cost: 2200000000, hp: 340000, speed: 17, turn: 0.38, accel: 0.95, mass: 380, guns0: 14, gunsMax: 27, ram: 34000, pow: 1.35 },
+  { id: 'blindada', rank: 'legendario', name: 'Fragata blindada', era: '1865', blurb: 'Planchas de hierro sobre el roble y una hélice bajo la popa.', cost: 22000000000, hp: 1.05e6, speed: 17.6, turn: 0.35, accel: 0.85, mass: 560, guns0: 14, gunsMax: 28, ram: 120000, pow: 1.8 },
+  { id: 'acorazado', rank: 'legendario', name: 'Acorazado', era: '1910', blurb: 'Acero de proa a popa y torres que apuntan solas a cualquier banda.', cost: 660000000000, hp: 3.3e6, speed: 19, turn: 0.34, accel: 0.85, mass: 900, guns0: 10, gunsMax: 20, ram: 380000, pow: 3.4 },
+  { id: 'leviatan', rank: 'mitico', name: 'Leviatán', era: 'Fuera de su tiempo', blurb: 'El mayor barco que nadie botará nunca. Los piratas aún no lo saben.', cost: 2700000000000, hp: 1.05e7, speed: 20.5, turn: 0.33, accel: 0.85, mass: 1400, guns0: 12, gunsMax: 24, ram: 1.3e6, pow: 4 },
 ];
-export const LAST = SHIPS.length - 1;
+/** Último barco de línea: los que se compran en orden. Detrás van los de receta. */
+export const LAST = LINEA.length - 1;
+const X = (id: string, rank: Rank, name: string, era: string, blurb: string, cost: number, guns0: number, gunsMax: number, special: Special): ShipClass => { const b = LINEA[special.need]; return { id, rank, special, name, era, blurb, cost, hp: b.hp * special.hp, speed: b.speed * special.speed, turn: b.turn * special.turn, accel: b.accel, mass: b.mass, guns0, gunsMax, ram: b.ram * special.ram, pow: b.pow * special.dmg }; };
+/** Barcos de receta. Las partidas guardan su número: los nuevos, siempre al final. */
+const RECETAS: ShipClass[] = [
+  X('jabeque', 'raro', 'Jabeque', 'Siglo XV', 'Tres velas latinas y quince remos por banda. Nadie lo alcanza y nadie lo ve venir.', 32000, 3, 7, { need: 4, mats: { ambar: 2 }, hp: 0.95, speed: 1.28, turn: 1.4, ram: 1, dmg: 1.05, loot: 1.35, trait: 'Muy rápido y botín flotante +35 %' }),
+  X('drakkar', 'raro', 'Drakkar del Ámbar', 'Saga antigua', 'La proa de un dios viejo. Lo que toca, lo parte.', 300000, 4, 4, { need: 5, mats: { ambar: 3, fuego: 1 }, hp: 1.15, speed: 1.15, turn: 1.2, ram: 2.6, dmg: 0.95, regen: 0.002, trait: 'Embestida ×2,6 y madera que se cierra sola' }),
+  X('galeaza', 'epico', 'Galeaza del Fuego', 'Siglo XVI', 'Una fortaleza a remo con braseros que no se apagan ni bajo el agua.', 1700000, 5, 7, { need: 6, mats: { fuego: 3, ambar: 1 }, hp: 1.3, speed: 1.02, turn: 1, ram: 1.5, dmg: 1.1, burn: 0.6, trait: 'Cada impacto quema: +60 % de daño en 4 s' }),
+  X('bergantin', 'epico', 'Bergantín de la Viuda', 'Siglo XVII', 'Barco de corso, de los que vuelven siempre con la bodega llena.', 19000000, 7, 9, { need: 7, mats: { plata: 3, fuego: 1 }, hp: 1.05, speed: 1.22, turn: 1.3, ram: 1, dmg: 1.15, gold: 1.35, loot: 1.3, trait: 'Oro +35 % y botín flotante +30 %' }),
+  X('holandes', 'legendario', 'Holandés Errante', 'Fuera del tiempo', 'Lleva siglos hundido. A él no se lo han dicho.', 320000000, 14, 26, { need: 8, mats: { alma: 3, plata: 1 }, hp: 1.2, speed: 1.12, turn: 1.15, ram: 1.2, dmg: 1.2, ghost: 0.3, regen: 0.003, trait: 'Tres de cada diez disparos lo atraviesan' }),
+  X('monitor', 'legendario', 'Monitor', '1862', 'Casi no asoma del agua: una coraza, dos torres y mucho humo.', 45000000000, 4, 4, { need: 10, mats: { caldera: 3, alma: 1 }, hp: 1.35, speed: 0.98, turn: 1.25, ram: 1.4, dmg: 1.25, armor: 0.6, trait: 'Recibe un 40 % menos de daño' }),
+  X('lanzamisiles', 'legendario', 'Crucero lanzamisiles', 'De otro siglo', 'Los planos hablan de flechas que buscan solas su blanco. La herrera jura que funcionan.', 1300000000000, 4, 4, { need: 11, mats: { caldera: 3, corona: 1 }, hp: 1.05, speed: 1.18, turn: 1.15, ram: 0.8, dmg: 0.75, own: 'misil', trait: 'Ocho misiles que persiguen al enemigo, a cualquier banda' }),
+  X('submarino', 'mitico', 'Nautilo', 'Nadie sabe cuándo', 'El único barco que se hunde cuando quiere.', 3300000000000, 1, 1, { need: 11, mats: { perla: 2, caldera: 2, corona: 1 }, hp: 0.9, speed: 1.15, turn: 1.35, ram: 1.6, dmg: 0.35, own: 'torpedo', dive: true, trait: 'Se sumerge: nadie te ve ni te da. Torpedos a proa' }),
+];
+export const SHIPS: ShipClass[] = [...LINEA, ...RECETAS];
+/** Barco de línea al que equivale un casco: manda en todo lo que depende del tamaño. */
+export const caste = (cls: number) => SHIPS[cls].special?.need ?? cls;
+/** Andanada de los lanzadores fijos: `power` son segundos del daño del barco de línea que reparte cada salva. */
+export const OWN = { misil: { name: 'Misiles', n: 8, reload: 10, power: 6, range: 1.7, speed: 62 }, torpedo: { name: 'Torpedos', n: 4, reload: 7, power: 7.5, range: 1.15, speed: 36 } } as const;
 
 export type ShotKind = 'piedra' | 'virote' | 'lanza' | 'roca' | 'fuego' | 'bala' | 'granada';
 export interface Weapon {
@@ -75,6 +119,36 @@ export const WEAPONS: Weapon[] = [
   { name: 'Artillería de 460 mm', desc: 'Torres triples. No hay coraza que valga.', cost: 6000000000000, minShip: 12, dmg: 42000, reload: 2.6, range: 275, speed: 150, shot: 'granada', spread: 0.006, look: 11, size: 2.2 },
 ];
 
+/** Tipos de pieza que se colocan a mano. Todas salen del arma comprada: suben con ella y solo cambian el reparto. */
+export type PieceId = 'serie' | 'ballesta' | 'catapulta' | 'fuego' | 'falconete';
+export interface PieceKind {
+  id: PieceId; name: string; desc: string;
+  /** Arma del arsenal con la que se desbloquea. */
+  from: number;
+  /** Multiplicadores sobre el arma comprada. */
+  dmg: number; reload: number; range: number; spread: number;
+  /** Radianes que cubre a cada lado de hacia donde mira. */
+  arc: number;
+  /** Tira por alto: ni los palos ni otras piezas le tapan el tiro. */
+  lob?: boolean;
+  /** Daño en llamas de más y metros a los que salpica la mitad del golpe. */
+  burn?: number; splash?: number;
+  /** Dibujo y proyectil propios; sin ellos, los del arma comprada. */
+  look?: number; shot?: ShotKind; size?: number;
+}
+export const PIECES: PieceKind[] = [
+  { id: 'serie', name: 'Pieza del arsenal', desc: 'El arma que tienes comprada. La única que cabe bajo cubierta.', from: 1, dmg: 1, reload: 1, range: 1, spread: 1, arc: 1.12 },
+  { id: 'ballesta', name: 'Ballesta pesada', desc: 'Pega menos, pero llega más lejos, no se desvía y recarga en un suspiro.', from: 3, dmg: 0.55, reload: 0.6, range: 1.15, spread: 0.5, arc: 1.3, look: 3, shot: 'lanza', size: 1.1 },
+  { id: 'catapulta', name: 'Catapulta', desc: 'Lenta y brutal. Tira por encima de todo y salpica a los barcos de al lado.', from: 4, dmg: 2.2, reload: 1.9, range: 0.9, spread: 1.3, arc: 0.6, lob: true, splash: 18, look: 4, shot: 'roca', size: 1.6 },
+  { id: 'fuego', name: 'Fuego griego', desc: 'De cerca y por alto. Lo que toca se queda ardiendo.', from: 5, dmg: 0.6, reload: 1, range: 0.7, spread: 1.1, arc: 0.9, lob: true, burn: 0.9, look: 4, shot: 'fuego', size: 1.2 },
+  { id: 'falconete', name: 'Pedrero', desc: 'Ligero y en horquilla: dispara a cualquier lado, con menos daño.', from: 6, dmg: 0.32, reload: 0.75, range: 0.8, spread: 1, arc: Math.PI, look: 5, shot: 'bala', size: 0.75 },
+];
+export const pieceOf = (id: PieceId) => PIECES.find(p => p.id === id)!;
+/** Pieza colocada: metros desde el centro del barco (z hacia proa) y rumbo en pasos de 15 grados (0 proa, 6 la banda de x positiva).
+ *  `d` es la cubierta: 0 al aire libre, 1 y 2 en las portas de abajo, donde x solo dice la banda. */
+export interface Piece { k: PieceId; x: number; z: number; a: number; d: number }
+export const STEP = Math.PI / 12;
+
 /** Oficio de cada puerto que funda el jugador: abre un taller propio que solo existe allí. */
 export type PortKind = 'dique' | 'polvorin' | 'lonja' | 'pilotos';
 export type Station = 'astillero' | 'arsenal' | 'veleria' | 'taberna' | 'cartografo' | PortKind;
@@ -96,7 +170,7 @@ export const STATIONS: { id: Station; name: string; line: string }[] = [
 ];
 export const isPort = (s: Station): s is PortKind => PORTS.some(p => p.id === s);
 
-export type UpgradeId = 'casco' | 'espolon' | 'carpintero' | 'piezas' | 'potencia' | 'cadencia' | 'alcance' | 'velas' | 'timon' | 'remos' | 'botin' | 'garfios' | 'punteria' | 'catalejo' | 'cartas' | 'bitacora' | 'maestria' | PortUpgradeId;
+export type UpgradeId = 'casco' | 'espolon' | 'carpintero' | 'piezas' | 'potencia' | 'cadencia' | 'alcance' | 'velas' | 'timon' | 'remos' | 'botin' | 'garfios' | 'punteria' | 'catalejo' | 'cartas' | 'bitacora' | 'artilleros' | 'maestria' | PortUpgradeId;
 export type PortUpgradeId = 'cuadernas' | 'bombas' | 'carena' | 'polvora' | 'mechas' | 'brea' | 'fletes' | 'seguros' | 'rutas' | 'virada' | 'senales' | 'coraje';
 export interface Upgrade {
   id: UpgradeId; station: Station; name: string; desc: string;
@@ -106,6 +180,8 @@ export interface Upgrade {
   /** Efecto legible en el nivel n. */
   fmt: (n: number) => string;
 }
+/** Parte de la cadencia que mantienen las piezas cuando nadie da la orden. */
+export const autoRate = (n: number) => (n > 0 ? 0.4 + (0.6 * (n - 1)) / 9 : 0);
 const pct = (x: number) => `${x >= 0 ? '+' : ''}${Math.round(x * 100)} %`;
 export const UPGRADES: Upgrade[] = [
   { id: 'casco', station: 'astillero', name: 'Forro del casco', desc: 'Tablas dobles y flejes de hierro.', base: 12, growth: 1.6, max: 52, perTier: 4, deep: 6, fmt: n => pct(1.13 ** n - 1) + ' vida' },
@@ -124,6 +200,7 @@ export const UPGRADES: Upgrade[] = [
   { id: 'catalejo', station: 'cartografo', name: 'Catalejo', desc: 'Marca barcos escondidos en la niebla.', base: 30, growth: 2.3, max: 8, perTier: 2, fmt: n => `${220 + n * 70} m` },
   { id: 'cartas', station: 'cartografo', name: 'Cartas náuticas', desc: 'Zarpa directamente desde mares más lejanos. Siempre hay a la venta uno más de los que conoces.', base: 40, growth: 6, max: 17, fmt: n => n === 0 ? 'solo la bahía' : `hasta ${ZONES[Math.min(n, ZONES.length - 1)].name}` },
   { id: 'bitacora', station: 'arsenal', name: 'Cuaderno del artillero', desc: 'Apunta el daño por segundo y te lo enseña en un gráfico mientras peleas.', base: 80, growth: 28, max: 3, fmt: n => ['sin cuaderno', 'gráfico de daño por segundo', 'separado por armas', 'con el daño que recibes'][Math.min(n, 3)] },
+  { id: 'artilleros', station: 'arsenal', name: 'Fuego a discreción', desc: 'Las piezas disparan solas a lo que tengan a tiro.', base: 260, growth: 3.3, max: 10, fmt: n => n ? `solas al ${Math.round(autoRate(n) * 100)} % de su ritmo` : 'a mano' },
   { id: 'maestria', station: 'taberna', name: 'Maestría', desc: 'La definitiva pega más y se carga antes. A ciertos niveles gana ventajas.', base: 70, growth: 2.35, max: 24, perTier: 2, fmt: n => pct(0.08 * n) + ' potencia' },
   { id: 'cuadernas', station: 'dique', name: 'Cuadernas dobles', desc: 'El casco encaja mejor cada golpe.', base: 900, growth: 3.1, max: 16, fmt: n => `−${Math.round((1 - 0.97 ** n) * 100)} % daño recibido` },
   { id: 'bombas', station: 'dique', name: 'Bombas de achique', desc: 'Cada barco que hundes te da un respiro.', base: 1200, growth: 4.6, max: 10, fmt: n => `${(1.5 * n).toFixed(1).replace('.', ',')} % vida por hundido` },
@@ -254,16 +331,34 @@ ZONES.forEach((z, i) => z.kinds.forEach(([k]) => { k.dmg *= DANGER[i]; k.hp = Ma
 export const bossHp = (dps: number) => Math.min(BOSS.hp * 5, Math.max(BOSS.hp, dps * 34));
 export const BOSS: EnemyKind = { ...E('La Reina Negra', 12, 13, 26, 0.3, 'pirata', 6e11, 8000000, 17.5, 270, 'andanada', 2), scale: 1.1 };
 
+/** Señores del mar: uno por mar señalado. Salen cuando llevas `LORD_AFTER` hundidos allí en un viaje, y navegan en el barco cuya receta pide lo que sueltan. */
+export interface Lord { id: MatId; sea: number; kind: EnemyKind; line: string }
+export const LORD_AFTER = 4;
+export const LORDS: Lord[] = ([
+  ['ambar', 2, 'El Jarl de Ámbar', 14, 4, 0.3, 'noruega', 'embiste', 'Quiere tu proa para su salón'],
+  ['fuego', 4, 'La Salamandra', 15, 6, 0.4, 'bizancio', 'andanada', 'El mar arde a su paso'],
+  ['plata', 6, 'La Viuda Roja', 16, 9, 0.35, 'pirata', 'andanada', 'Cobra las deudas de su marido'],
+  ['alma', 7, 'El Holandés Errante', 17, 16, 0.9, 'pirata', 'andanada', 'Nadie a bordo respira'],
+  ['caldera', 9, 'El Yunque', 18, 4, 0.5, 'genova', 'andanada', 'Las balas rebotan en su coraza'],
+  ['perla', 12, 'El Ahogado', 12, 20, 0.95, 'pirata', 'andanada', 'Ha subido del fondo a por ti'],
+] as const).map(([id, sea, name, cls, guns, age, faction, behave, line]) => { const r = ZONES[sea].kinds[0][0]; return { id, sea, line, kind: { ...r, name, cls, guns, age, faction, behave, hp: r.hp * 8, dmg: (r.dmg * r.guns * 1.35) / guns, speed: r.speed * 1.12, range: r.range * 1.1, gold: r.gold * 0.45, scale: 1.08 } }; });
+/** Vida de un señor según la potencia con la que llegas: unos tres cuartos de minuto de fuego. */
+export const lordHp = (l: Lord, dps: number) => Math.min(l.kind.hp * 4, Math.max(l.kind.hp * 0.7, dps * 24));
+
 /** Segundos de fuego certero que aguanta un barco medio frente a otro de su mar: el mando único de lo que duran las batallas entre barcos de la IA. */
 export const CLASH = 30;
 ZONES.forEach(z => { const K = z.kinds.map(q => q[0]), A = K.filter(k => k.weapon && k.behave !== 'huye'), avg = (L: number[]) => L.reduce((a, b) => a + b, 0) / Math.max(1, L.length), hp = avg(K.map(k => k.hp)), dps = avg(A.map(k => (k.dmg * k.guns) / (WEAPONS[k.weapon].reload * 1.7))); A.forEach(k => (k.clash = hp / dps / CLASH)); });
 /** Parte del botín flotante que deja un barco hundido por otro: el que llega primero se lo lleva. */
 export const WRECK_LOOT = 0.5;
+/** La Reina Negra y los señores del mar van solo contigo. */
+export const isBoss = (k: EnemyKind) => k.name === BOSS.name || LORDS.some(l => l.kind.name === k.name);
 /** ¿Ataca `a` a `b`? Pelean bandos distintos y también las bandas piratas entre sí. El que huye no ataca a nadie y con la Reina Negra no se mete ninguno. */
-export const preys = (a: EnemyKind, b: EnemyKind) => a.behave !== 'huye' && a.name !== BOSS.name && b.name !== BOSS.name && (a.faction !== b.faction || (a.faction === 'pirata' && a.name !== b.name));
+export const preys = (a: EnemyKind, b: EnemyKind) => a.behave !== 'huye' && !isBoss(a) && !isBoss(b) && (a.faction !== b.faction || (a.faction === 'pirata' && a.name !== b.name));
 
 /** La isla de los piratas: rumbo fijo desde casa. */
 export const PIRATE_ISLAND = { x: 4860, z: 9990, r: 210 };
+/** La isla de los maestros: la única habitada que no es tuya. */
+export const MASTERS_ISLAND = { x: -1130, z: 1190, r: 215 };
 export const DOCK = { x: 0, z: 42, r: 34 };
 
 export function zoneAt(x: number, z: number): number {

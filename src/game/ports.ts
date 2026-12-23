@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { DOCK, PORTS, UPGRADES, zoneAt, type PortKind } from '../core/config';
+import { hullOf } from '../core/state';
 import { clamp } from '../render/shared';
 import { dims } from '../ships/build';
 import { P } from './fx';
@@ -21,7 +22,7 @@ export class Ports {
   private levels(k: PortKind) { return UPGRADES.reduce((n, u) => n + (u.station === k ? this.g.save.up[u.id] : 0), 0); }
   private len(cls: number) { return clamp(dims(cls).L + 18, 42, 128); }
   /** Levanta en la escena los puertos de la partida guardada. */
-  load() { const g = this.g, s = g.save; this.list.forEach(o => o.dispose()); this.list = []; s.ports = s.ports.filter(p => { const c = isleOf(g.arch, p); if (!c) return false; const o = new Outpost(p, c, g.arch, s.faction ?? 'noruega', this.len(s.ship), tierOf(this.levels(p.k))); this.list.push(o); g.scene.add(o.root); o.root.updateMatrixWorld(true); return true; }); if (s.port >= s.ports.length) s.port = -1; }
+  load() { const g = this.g, s = g.save; this.list.forEach(o => o.dispose()); this.list = []; s.ports = s.ports.filter(p => { const c = isleOf(g.arch, p); if (!c) return false; const o = new Outpost(p, c, g.arch, s.faction ?? 'noruega', this.len(hullOf(s)), tierOf(this.levels(p.k))); this.list.push(o); g.scene.add(o.root); o.root.updateMatrixWorld(true); return true; }); if (s.port >= s.ports.length) s.port = -1; }
   /** De coordenadas del muelle a coordenadas del mundo. */
   out(p: THREE.Vector3) { const a = this.at; if (a) { a.world(p.x, p.z, q); p.x = q.x; p.z = q.z; } return p; }
   stack(p: THREE.Vector3) { const a = this.at; return a ? this.out(p.set(...a.stack)) : p.set(...this.g.harbor.stack); }
@@ -35,7 +36,7 @@ export class Ports {
   look(p: Vessel) { const g = this.g; this.site = null; if (g.save.ship < 1 || this.g.save.won && false) return; for (const c of g.arch.near(p.pos.x, p.pos.z, [])) { if (Math.hypot(c.x - p.pos.x, c.z - p.pos.z) > c.r + 34 + p.L * 0.5) continue; if (Math.hypot(c.x, c.z) < 800 || this.list.some(o => Math.hypot(o.p.x - c.x, o.p.z - c.z) < 420)) continue; this.site = c; return; } }
   spot() { const p = this.g.player.pos; return this.site ? findSite(this.g.arch, this.site, p.x, p.z) : null; }
   /** El muelle se alarga si el barco nuevo no cabe. */
-  enter() { const a = this.at; if (a) a.fit(this.len(this.g.save.ship)); }
+  enter() { const a = this.at; if (a) a.fit(this.len(hullOf(this.g.save))); }
   bought(k: PortKind) { const o = this.list.find(p => p.p.k === k); if (o?.setTier(Math.min(o.tier + 1, tierOf(this.levels(k))))) this.g.ui.toast('Llegan vecinos nuevos al puerto'); }
   walls(w: Vessel, push: (nx: number, nz: number, d: number) => void) { for (const o of this.list) { if (Math.hypot(o.p.x - w.pos.x, o.p.z - w.pos.z) > o.len + 60 + w.L) continue; const y = w.body.yaw, r = w.B / 2; for (const k of [-0.44, 0, 0.44]) { const l = o.local(w.pos.x + Math.sin(y) * w.L * k, w.pos.z + Math.cos(y) * w.L * k, { x: 0, z: 0 }); for (const [x0, x1, z0, z1] of o.boxes) { const a = l.x - (x0 - r), b = x1 + r - l.x, c = z1 + 0.5 - l.z; if (a <= 0 || b <= 0 || c <= 0 || l.z < z0) continue; const m = Math.min(a, b, c), nx = m === a ? -1 : m === b ? 1 : 0, nz = m === c ? 1 : 0; o.world(nx, nz, q); push(q.x - o.p.x, q.z - o.p.z, m); } } } }
   step(dt: number) { for (const o of this.list) if (o.step(dt) && R() < dt * 5) { v.set(...o.stack); o.world(v.x + (R() - 0.5) * 30, v.z - R() * 20, q); this.knock(q.x, q.z); } }

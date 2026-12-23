@@ -11,7 +11,13 @@ Se juega en el ordenador y en el móvil, en horizontal. Es el prototipo de un ju
 ## Qué tiene
 
 - **13 barcos**, de la barca de remos al Leviatán, generados pieza a pieza. Cada barco y cada mejora se ve construir.
+- **8 barcos de receta**, con sus propias ventajas: del jabeque al crucero lanzamisiles, y uno que solo aparece si das con un secreto.
+- **Cinco rangos** (común, raro, épico, legendario y mítico) para todos los barcos y recetas.
+- **Isla de los Maestros.** Desembarcas y llamas a las casas: cada maestro guarda una receta y pide algo a cambio.
+- **Señores del mar.** Al hundir barcos en ciertos mares sale su jefe, que suelta el material con el que se construyen los barcos de receta.
 - **18 mares**, de la Bahía de Origen al Fin del Mundo. Los seis últimos se abren al hundir a la Reina Negra, y cada uno trae su bruma, sus barcos y más niveles de casco, espolón, potencia y botín.
+- **Armamento a tu gusto.** En el arsenal, «Colocar las armas» enseña el barco desde arriba: cada pieza se arrastra a donde quieras y se gira hacia proa, popa o los costados. Cañones, ballestas pesadas, catapultas, fuego griego y pedreros se pueden mezclar, y una rosa marca cuánto daño hace el barco hacia cada lado.
+- **Fuego a discreción**, una mejora para que las piezas disparen solas a lo que tengan a tiro.
 - **Mar con oleaje físico.** Los barcos flotan sobre las olas de verdad y los cascos se rompen por donde les das.
 - **Batallas ajenas.** Los barcos de otros bandos pelean entre ellos y con los mercantes. Un aspa junto a su barra de vida lo señala, y el botín que dejan flotando es del primero que llegue.
 - **6 bandos**, cada uno con sus ventajas y una habilidad definitiva que mejora con la maestría.
@@ -25,6 +31,7 @@ Se juega en el ordenador y en el móvil, en horizontal. Es el prototipo de un ju
 |---|---|
 | ![Fundar un puerto](docs/puerto.jpg) | ![Carta de marear](docs/carta.jpg) |
 | ![Galería de barcos](docs/galeria.jpg) | ![Combate con el gráfico de daño](docs/combate.jpg) |
+| ![Editor del armamento](docs/armas.jpg) | |
 
 ## Controles
 
@@ -40,9 +47,13 @@ Se juega en el ordenador y en el móvil, en horizontal. Es el prototipo de un ju
 | Carta | M | Select |
 | Volver a puerto (mantener) | R | Y |
 | Mantener el rumbo a toda vela | Q | RB |
+| Fuego a discreción sí o no | T | En la pausa |
+| Sumergirse o salir a flote (si el barco puede) | C | Stick derecho pulsado |
 | Pausa | Esc | Menú |
 
 En el móvil se juega en horizontal. El pulgar izquierdo rema y vira, arrastrar por el mar mueve la cámara, y a la derecha están disparar, boga y la definitiva (el escudo). Con el móvil en vertical, el juego se para y pide que lo gires.
+
+En el editor de armas se arrastra con el dedo o el ratón, y la flecha dorada gira la pieza. Con teclado: flechas para mover, Q y E para girar, Tab para cambiar de pieza, Supr para guardarla en la bodega y Ctrl+Z para deshacer.
 
 El panel de daño por segundo se minimiza con el botón de su esquina, con G o desde la pausa.
 
@@ -54,7 +65,7 @@ Hace falta un navegador con WebGL2. La partida se guarda sola en el navegador. E
 npm install
 npm run dev      # http://127.0.0.1:5199
 npm run check    # tipos
-npm run test     # economía, flotación, cámara, música y batallas
+npm run test     # economía, flotación, cámara, música, batallas, armamento y recetas
 npm run build    # genera dist/index.html, un solo archivo que se abre con doble clic
 ```
 
@@ -67,6 +78,8 @@ Con `http://localhost:5199/?dev`, la tecla O da oro y `G.bot.on = true` en la co
 | `src/game` | Bucle de juego, combate, definitivas, puertos y enemigos | Se porta la lógica, no el código |
 | `src/render`, `src/world` | Mar, cielo, niebla, islas y puertos | Se rehace con URP |
 | `src/ui` | Libro del puerto, carta, gráfico y HUD | Se rehace con UI Toolkit |
+
+Las piezas que se pueden colocar están en `PIECES` (`src/core/config.ts`) y las reglas de sitio y tiro en `src/ships/rig.ts`. Un casco nuevo funciona solo; si quieres que solo admita armas en puntos fijos, ponle `mounts` en `DEFS`.
 
 El equilibrio se toca con cuatro números de `src/core/config.ts`: `GOLD_RATE` (ritmo de toda la partida), `ENEMY_DMG` (daño enemigo en general), `DANGER` (daño extra de cada mar) y `CLASH` (lo que duran las batallas entre barcos de la IA).
 
