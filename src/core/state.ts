@@ -1,24 +1,26 @@
 // Estado guardable y fórmulas de economía. Sin dibujado.
-import { FACTIONS, NO_MODS, PORT_COST, SHIPS, ULTS, ULT_SHIP, UPGRADES, WEAPONS, isPort, type FactionId, type Mods, type PortKind, type Upgrade, type UpgradeId } from './config';
+import { FACTIONS, NO_MODS, PLAYABLE, PORT_COST, SHIPS, ULTS, ULT_SHIP, UPGRADES, WEAPONS, ZONES, isPort, type FactionId, type Mods, type PortKind, type Upgrade, type UpgradeId } from './config';
 
 /** Puerto fundado: oficio, sitio y rumbo del muelle. */
 export interface PortSave { k: PortKind; x: number; z: number; yaw: number }
 export interface Save {
   v: 2; faction: FactionId | null; gold: number; ship: number; weapon: number;
   up: Record<UpgradeId, number>; bestZone: number; legend: number; won: boolean; seenIntro: boolean;
+  /** La Reina Negra ya está hundida, aunque todavía no se haya tomado la isla. */
+  queen: boolean;
   /** Puertos fundados, en cuál estás (-1 = casa) y mapa descubierto. */
   ports: PortSave[]; port: number; seen: string;
   /** Mejor ritmo de oro por segundo de un viaje: las rutas comerciales pagan una parte. */
   rate: number;
   stats: { earned: number; sunk: number; trips: number; deaths: number; time: number };
-  settings: { quality: number; volume: number; sens: number; invertY: boolean };
+  settings: { quality: number; volume: number; music: number; sens: number; invertY: boolean };
 }
 export function newSave(): Save {
   const up = Object.fromEntries(UPGRADES.map(u => [u.id, 0])) as Record<UpgradeId, number>;
   return {
-    v: 2, faction: null, gold: 0, ship: 0, weapon: 0, up, bestZone: 0, legend: 0, won: false, seenIntro: false, ports: [], port: -1, seen: '', rate: 0,
+    v: 2, faction: null, gold: 0, ship: 0, weapon: 0, up, bestZone: 0, legend: 0, won: false, seenIntro: false, queen: false, ports: [], port: -1, seen: '', rate: 0,
     stats: { earned: 0, sunk: 0, trips: 0, deaths: 0, time: 0 },
-    settings: { quality: 2, volume: 0.7, sens: 1, invertY: false },
+    settings: { quality: 2, volume: 0.7, music: 0.7, sens: 1, invertY: false },
   };
 }
 
@@ -147,18 +149,31 @@ export function fmt(n: number): string {
   if (n < 0) return '-' + fmt(-n);
   if (n < 10000) return n < 10 && n % 1 ? n.toFixed(1).replace('.', ',') : Math.floor(n).toLocaleString('es-ES');
   let i = 0;
-  while (n >= 1000 && i < SUF.length - 1) { n /= 1000; i++; }
-  return (n < 100 ? n.toFixed(1) : n.toFixed(0)).replace('.', ',') + SUF[i];
+  while (n >= 999.5 && i < SUF.length - 1) { n /= 1000; i++; } // 999,9 mil redondea a 1,0 M, no a «1000 mil»
+  return (n < 99.95 ? n.toFixed(1) : n.toFixed(0)).replace('.', ',') + SUF[i];
 }
 
 const KEY = 'mareas-de-hierro/1';
-export function load(): Save {
+/** Lee una partida guardada o una copia. Lo que falte o no tenga sentido se queda como en una partida nueva; null si no es una partida. */
+export function parseSave(text: string | null): Save | null {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    if (!raw || (raw.v !== 1 && raw.v !== 2)) return newSave();
-    const b = newSave(), r = migrate(raw) as unknown as Save;
-    return { ...b, ...r, up: { ...b.up, ...r.up }, stats: { ...b.stats, ...r.stats }, settings: { ...b.settings, ...r.settings } };
-  } catch { return newSave(); }
+    const raw = JSON.parse(text ?? 'null');
+    if (!raw || typeof raw !== 'object' || (raw.v !== 1 && raw.v !== 2)) return null;
+    const b = newSave(), r = migrate(raw) as unknown as Partial<Save>;
+    const num = (x: unknown, d: number, lo = 0, hi = Number.MAX_VALUE) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d), int = (x: unknown, d: number, lo: number, hi: number) => Math.round(num(x, d, lo, hi));
+    const all = (d: Record<string, number>, x: unknown) => Object.fromEntries(Object.keys(d).map(k => [k, num((x as Record<string, unknown> | undefined)?.[k], d[k])]));
+    const seen = new Set<string>(), ports = (Array.isArray(r.ports) ? r.ports : []).filter(p => p && isPort(p.k) && !seen.has(p.k) && [p.x, p.z, p.yaw].every(Number.isFinite) && seen.add(p.k)).map(({ k, x, z, yaw }) => ({ k, x, z, yaw })), s = r.settings;
+    return {
+      v: 2, faction: r.faction && PLAYABLE.includes(r.faction) ? r.faction : null, gold: num(r.gold, 0), ship: int(r.ship, 0, 0, SHIPS.length - 1), weapon: int(r.weapon, 0, 0, WEAPONS.length - 1),
+      up: Object.fromEntries(UPGRADES.map(u => [u.id, int(r.up?.[u.id], 0, 0, u.max)])) as Record<UpgradeId, number>, bestZone: int(r.bestZone, 0, 0, ZONES.length - 1), legend: int(r.legend, 0, 0, 500),
+      won: r.won === true, seenIntro: r.seenIntro === true, queen: r.queen === true, ports, port: int(r.port, -1, -1, ports.length - 1), seen: typeof r.seen === 'string' ? r.seen : '', rate: num(r.rate, 0),
+      stats: all(b.stats, r.stats) as Save['stats'],
+      settings: { quality: int(s?.quality, b.settings.quality, 0, 2), volume: num(s?.volume, b.settings.volume, 0, 1), music: num(s?.music, b.settings.music, 0, 1), sens: num(s?.sens, 1, 0.2, 2), invertY: s?.invertY === true },
+    };
+  } catch { return null; }
 }
+export function load(): Save { try { return parseSave(localStorage.getItem(KEY)) ?? newSave(); } catch { return newSave(); } }
+/** ¿Hay ya una partida en este navegador? */
+export function stored(): boolean { try { return !!localStorage.getItem(KEY); } catch { return false; } }
 export function store(s: Save) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* modo privado */ } }
 export function wipe() { try { localStorage.removeItem(KEY); } catch { /* nada */ } }
