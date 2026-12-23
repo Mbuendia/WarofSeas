@@ -222,11 +222,11 @@ export const ZONES: Zone[] = [
     [E('Vapor perdido', 9, 0, 0, 0.95, 'mercante', 4.1e11, 1, 14, 0, 'huye', 0.72), 2]] },
   { name: 'Aguas de Ceniza', from: 13900, sea: 1.2, fog: 1.25, cover: 0.66, tint: [1.16, 0.82, 0.64], count: 7, kinds: [
     [E('Acorazado de ceniza', 11, 12, 20, 0.6, 'bizancio', 8.2e11, 1.1e7, 17, 200, 'andanada', 2.5), 5],
-    [E('Ariete de brasas', 10, 12, 22, 0.7, 'bizancio', 7.4e11, 9.1e6, 18.6, 184, 'embiste', 2.7), 3],
+    [E('Ariete de brasas', 10, 12, 22, 0.7, 'pirata', 7.4e11, 9.1e6, 18.6, 184, 'embiste', 2.7), 3],
     [E('Carbonero de ceniza', 10, 0, 0, 0.85, 'mercante', 9.4e11, 1, 14.6, 0, 'huye', 4), 2]] },
   { name: 'Mar de la Escarcha', from: 15500, sea: 0.95, fog: 1.1, cover: 0.34, tint: [0.92, 1.04, 1.2], count: 7, kinds: [
     [E('Acorazado del norte', 11, 13, 18, 0.35, 'noruega', 1.9e12, 2.5e7, 17.6, 215, 'andanada', 14), 5],
-    [E('Rompehielos', 10, 12, 22, 0.45, 'noruega', 1.7e12, 1.9e7, 19.4, 186, 'embiste', 15), 4],
+    [E('Rompehielos', 10, 12, 22, 0.45, 'genova', 1.7e12, 1.9e7, 19.4, 186, 'embiste', 15), 4],
     [E('Ballenero blindado', 10, 0, 0, 0.6, 'mercante', 2.2e12, 1, 15.2, 0, 'huye', 23), 2]] },
   { name: 'Las Cien Tormentas', from: 17200, sea: 1.6, fog: 1.2, cover: 0.9, tint: [0.6, 0.68, 0.82], count: 7, kinds: [
     [E('Crucero de la tormenta', 11, 13, 20, 0.3, 'almohade', 4.3e12, 4.7e7, 19, 220, 'andanada', 79), 5],
