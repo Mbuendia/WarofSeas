@@ -24,6 +24,8 @@ Se juega en el ordenador y en el móvil, en horizontal. Es el prototipo de un ju
 - **Fuego a discreción**, una mejora para que las piezas disparen solas a lo que tengan a tiro.
 - **Refuerzo de cubierta**, piezas de más que se compran en el arsenal o en el editor y valen solo para ese barco: hasta unas dos veces las de serie.
 - **Mar con oleaje físico.** Los barcos flotan sobre las olas de verdad y los cascos se rompen por donde les das.
+- **Día y noche.** El sol cruza el cielo, las nubes pasan y de noche la luna alumbra el mar.
+- **Secretos** que no salen en ninguna lista. Algunas noches conviene mirar al horizonte.
 - **Batallas ajenas.** Los barcos de otros bandos pelean entre ellos y con los mercantes. Un aspa junto a su barra de vida lo señala, y el botín que dejan flotando es del primero que llegue.
 - **6 bandos**, cada uno con sus ventajas y una habilidad definitiva que mejora con la maestría.
 - **Puertos propios.** Fundas hasta cuatro en las islas que descubres. Cada oficio (dique seco, polvorín, lonja, escuela de pilotos) da mejoras que no hay en casa.
