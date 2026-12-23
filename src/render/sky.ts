@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { FOG_U, GLSL_COMMON, GLSL_FOG, Pass, U, bake, clamp, hdrRT, lerp, smooth } from './shared';
 
 const ATMO = /* glsl */`
-uniform vec3 uSd;
+uniform vec3 uSd,uMd,uSk,uMk; // dirección y fuerza del sol y de la luna
 vec2 rsi(vec3 o,vec3 d,float r){ float b=dot(o,d),c=dot(o,o)-r*r,h=b*b-c; if(h<0.) return vec2(1e9,-1e9); h=sqrt(h); return vec2(-b-h,-b+h); }
-vec3 atmo(vec3 rd){
+vec3 scat(vec3 rd,vec3 uSd){
   const float R=6371e3,A=6471e3; const vec3 kR=vec3(5.5e-6,13e-6,22.4e-6); const float kM=9e-6;
   vec3 o=vec3(0,R+60.,0); float tmax=rsi(o,rd,A).y; vec2 pl=rsi(o,rd,R); if(pl.x>0.) tmax=min(tmax,pl.x);
   float st=tmax/18.,oR=0.,oM=0.,t=0.; vec3 tR=vec3(0),tM=vec3(0);
@@ -17,11 +17,13 @@ vec3 atmo(vec3 rd){
   }
   return 20.*(pR*kR*tR+pM*kM*tM);
 }
+/** Cielo despejado: lo que dispersa el sol, lo que dispersa la luna y el fondo de la noche. */
+vec3 atmo(vec3 rd){ vec3 c=vec3(0); if(uSk.x>0.) c+=scat(rd,uSd)*uSk; if(uMk.z>0.) c+=scat(rd,uMd)*uMk+vec3(.05,.085,.16)*uMk*(.35+.65*exp(-max(rd.y,0.)*3.)); return c; }
 vec3 dirOf(vec2 uv){ float a=(uv.x-.5)*6.2831853,e=uv.y*uv.y*1.5707963; return vec3(cos(a)*cos(e),sin(e),sin(a)*cos(e)); }
 `;
 const CLOUD = /* glsl */`
 precision highp sampler3D;
-uniform sampler3D uN3; uniform float uT,uCover; uniform vec3 uSC;
+uniform sampler3D uN3; uniform float uT,uCover; uniform vec3 uSC,uKd;
 const float H1=900.,H2=2500.,R=6371e3;
 float shell(float s,float h){ float b=R*s; return -b+sqrt(b*b+2.*R*h+h*h); }
 float dens(vec3 p,float alt,bool fine){
@@ -37,14 +39,14 @@ void main(){
   vec3 rd=dirOf(vUv); vec3 sky=atmo(rd); vec3 col=vec3(0); float T=1.;
   float s=max(rd.y,.004); float t0=shell(s,H1),t1=min(shell(s,H2),t0+14000.);
   if(t0<90000.){
-    const int N=44; float st=(t1-t0)/float(N),t=t0+st*h21(gl_FragCoord.xy); float mu=dot(rd,uSd);
+    const int N=44; float st=(t1-t0)/float(N),t=t0+st*h21(gl_FragCoord.xy); float mu=dot(rd,uKd);
     float ph=mix(.0796*(1.-.5)/pow(1.+.5-1.4*mu*.72,1.5)*2.4,.09,.35)+.35*pow(max(mu,0.),40.);
-    vec3 amb=atmo(vec3(0,1,0))*2.4+vec3(.05,.06,.07);
+    vec3 amb=atmo(vec3(0,1,0))*2.4+vec3(.05,.06,.07)*uSk.x;
     float far=0.;
     for(int i=0;i<N;i++){
       if(T<.02) break; vec3 p=rd*t; float alt=p.y+dot(p.xz,p.xz)/(2.*R); float d=dens(p,alt,true);
       if(d>.001){
-        float od=0.; for(int j=1;j<=5;j++){ float l=float(j*j)*26.; vec3 q=p+uSd*l; od+=dens(q,q.y+dot(q.xz,q.xz)/(2.*R),j<3)*l*.45; }
+        float od=0.; for(int j=1;j<=5;j++){ float l=float(j*j)*26.; vec3 q=p+uKd*l; od+=dens(q,q.y+dot(q.xz,q.xz)/(2.*R),j<3)*l*.45; }
         float a=1.-exp(-d*st*.016); float lit=exp(-od*.016)*.75+exp(-od*.004)*.25; lit*=1.-exp(-d*9.)*.35;
         float hh=clamp((alt-H1)/(H2-H1),0.,1.);
         vec3 c=uSC*lit*ph*2.6+amb*(.35+.65*hh); col+=T*a*c; far+=T*a*t; T*=1.-a;
@@ -63,7 +65,12 @@ export class Sky {
   private low = hdrRT(512, 128, { wrapS: THREE.RepeatWrapping, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   private fogRT = hdrRT(256, 64, { wrapS: THREE.RepeatWrapping });
   private cloud: Pass; private fogP: Pass; private lowP: Pass; private strip = 0; private pm: THREE.PMREMGenerator; private envRT: THREE.WebGLRenderTarget | null = null; private envAge = 99;
-  day = 0.27; cover = 0.3; private sd = new THREE.Vector3(); private bakeSun = { value: new THREE.Vector3() }; private bakeCol = { value: new THREE.Color() };
+  day = 0.34; cover = 0.3; private sd = new THREE.Vector3();
+  /** Sol y luna de verdad; `sd` es el que alumbra en cada momento. */ private sunV = { value: new THREE.Vector3() }; private moonV = { value: new THREE.Vector3(0, 1, 0) }; private sunK = { value: new THREE.Vector3(1, 1, 1) }; private moonK = { value: new THREE.Vector3() }; private look = { value: new THREE.Vector4(0, 0.02, 0, 1) };
+  private bS = { value: new THREE.Vector3() }; private bM = { value: new THREE.Vector3() }; private bSk = { value: new THREE.Vector3() }; private bMk = { value: new THREE.Vector3() };
+  /** De 0 (día) a 1 (noche cerrada). */ night = 0;
+  /** Presagio: con 1 cae la noche aunque sea mediodía y la luna llena se pone sobre ti, hacia el rumbo `omenAz`. */ omen = 0; omenAz = 0;
+  private bakeSun = { value: new THREE.Vector3() }; private bakeCol = { value: new THREE.Color() };
   readonly STRIPS = 48;
 
   constructor(private r: THREE.WebGLRenderer) {
@@ -84,19 +91,25 @@ export class Sky {
     const n3 = new THREE.Data3DTexture(vol, N, N, N);
     n3.wrapS = n3.wrapT = n3.wrapR = THREE.RepeatWrapping; n3.minFilter = n3.magFilter = THREE.LinearFilter; n3.needsUpdate = true;
     const T = { value: 0 }, cov = { value: 0.55 };
-    this.cloud = new Pass(GLSL_COMMON + ATMO + CLOUD, { uSd: this.bakeSun, uSC: this.bakeCol, uN3: { value: n3 }, uT: T, uCover: cov });
-    this.fogP = new Pass(GLSL_COMMON + ATMO + 'void main(){ gl_FragColor=vec4(atmo(dirOf(vUv)),1.); }', { uSd: U.uSunDir });
+    this.cloud = new Pass(GLSL_COMMON + ATMO + CLOUD, { uKd: this.bakeSun, uSd: this.bS, uMd: this.bM, uSk: this.bSk, uMk: this.bMk, uSC: this.bakeCol, uN3: { value: n3 }, uT: T, uCover: cov });
+    this.fogP = new Pass(GLSL_COMMON + ATMO + 'void main(){ gl_FragColor=vec4(atmo(dirOf(vUv)),1.); }', { uSd: this.sunV, uMd: this.moonV, uSk: this.sunK, uMk: this.moonK });
     this.lowP = new Pass('uniform sampler2D uSkyA,uSkyB; uniform float uSkyMix; void main(){ gl_FragColor=mix(texture2D(uSkyA,vUv),texture2D(uSkyB,vUv),uSkyMix); }', { uSkyA: U.uSkyA, uSkyB: U.uSkyB, uSkyMix: U.uSkyMix });
     U.uSkyFog.value = this.fogRT.texture; U.uSkyLow.value = this.low.texture;
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false, uniforms: { uSkyA: U.uSkyA, uSkyB: U.uSkyB, uSkyMix: U.uSkyMix, ...FOG_U() },
+      side: THREE.BackSide, depthWrite: false, uniforms: { uSkyA: U.uSkyA, uSkyB: U.uSkyB, uSkyMix: U.uSkyMix, uMoon: this.moonV, uLook: this.look, uTime: U.uTime, ...FOG_U() },
       vertexShader: 'varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position*100.,1.); gl_Position=p.xyww; }',
       fragmentShader: GLSL_COMMON + GLSL_FOG + /* glsl */`
-        uniform sampler2D uSkyA,uSkyB; uniform float uSkyMix; varying vec3 vD;
+        uniform sampler2D uSkyA,uSkyB; uniform float uSkyMix,uTime; uniform vec3 uMoon; uniform vec4 uLook; varying vec3 vD; // uLook: noche, radio de la luna, presagio y si alumbra el sol
+        float h31(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
         void main(){ vec3 d=normalize(vD); vec2 uv=skyUV(d);
           vec4 s=mix(textureLod(uSkyA,uv,0.),textureLod(uSkyB,uv,0.),uSkyMix);
           float m=dot(d,uSunDir); float disc=smoothstep(.99985,.99994,m)*60.+pow(max(m,0.),1800.)*3.+pow(max(m,0.),220.)*.22;
-          vec3 c=s.rgb*mix(vec3(1.),uTint,.7)+uSunCol*disc*s.a*s.a;
+          vec3 c=s.rgb*mix(vec3(1.),uTint,.7)+uSunCol*disc*s.a*s.a*uLook.w;
+          if(uLook.x>.01){ // estrellas y luna llena con sus mares
+            vec3 q=d*170.,ce=floor(q); float h=h31(ce); if(h>.972){ vec3 o=vec3(h31(ce+3.),h31(ce+5.),h31(ce+9.))*.5+.25; float b=smoothstep(.2,.03,length(q-ce-o)); c+=mix(vec3(.7,.82,1.),vec3(1.,.86,.66),h31(ce+1.))*b*(.12+pow(h31(ce+7.),7.)*1.9)*(.75+.25*sin(uTime*(2.+h*3.)+h*900.))*s.a*s.a*uLook.x; }
+            float mm=dot(d,uMoon); if(mm>.9){ vec3 X=normalize(cross(vec3(0,1,0),uMoon)),Y=cross(uMoon,X); vec2 p=vec2(dot(d,X),dot(d,Y))/uLook.y; float r=length(p); float cut=min(s.a*1.25,1.);
+              float hal=exp(-max(r-1.,0.)*1.1)*.2+exp(-max(r-1.,0.)*.22)*.07; c+=vec3(.66,.8,1.)*hal*uLook.x*(.35+.65*cut)*(1.+uLook.z*.6)*smoothstep(.9,.97,mm);
+              if(r<1.02){ float ma=fbm(p*1.7+vec2(4.2,1.3)),cr=fbm(p*6.+9.); float al=mix(1.,.5,smoothstep(.42,.66,ma))*(.86+.28*cr); c=mix(c,vec3(1.,.96,.87)*al*(.86+.14*sqrt(max(1.-r*r,0.)))*2.4,smoothstep(1.02,.97,r)*cut*uLook.x); } } }
           c=mix(c,fogCol(d),exp(-max(d.y,0.)*26.)*.96);
           gl_FragColor=vec4(c,1.); }`,
     }));
@@ -110,17 +123,18 @@ export class Sky {
     const s = this.sun.shadow; this.sun.castShadow = true; s.mapSize.set(4096, 4096); s.bias = -0.0004; s.normalBias = 0.06; s.radius = 2;
     this.setSun(); this.full();
   }
-  /** Ciclo lento: amanecer, mañana, tarde dorada. El sol nunca se pone del todo. */
+  /** Día y noche: cerca de un tercio del ciclo es de noche, con luna llena. Lo que alumbra pasa del sol a la luna justo cuando ninguno de los dos da luz. */
   private setSun() {
-    const e = lerp(0.13 + 0.62 * (0.5 - 0.5 * Math.cos(this.day * Math.PI * 2)), 0.035, this.dusk), az = 0.95 + Math.sin(this.day * Math.PI * 2) * 0.75;
-    this.sd.set(Math.sin(az) * Math.cos(e), Math.sin(e), Math.cos(az) * Math.cos(e));
-    U.uSunDir.value.copy(this.sd);
-    const am = 1 / (Math.sin(e) + 0.15 * Math.pow(93.885 - (90 - e * 57.2958), -1.253));
-    const tr = (b: number) => Math.exp(-b * 8000 * am - 9e-6 * 1200 * 1.1 * am);
-    const sy = this.sd.y; U.uAmb.value.setRGB(0.3 + 0.35 * sy, 0.4 + 0.5 * sy, 0.5 + 0.75 * sy); U.uAmb.value.multiplyScalar(1 - 0.5 * this.dusk); const k = 10.5 * (1 - 0.35 * this.dusk); U.uSunCol.value.setRGB(tr(5.5e-6) * k, tr(13e-6) * k, tr(22.4e-6) * k);
-    this.sun.color.copy(U.uSunCol.value).multiplyScalar(1 / k); this.sun.intensity = k;
+    const w = this.day * Math.PI * 2, e = lerp(lerp(-0.22 + 0.97 * (0.5 - 0.5 * Math.cos(w)), 0.035, this.dusk), -0.24, this.omen), az = 0.95 + Math.sin(w) * 0.75, dir = (v: THREE.Vector3, a: number, h: number) => v.set(Math.sin(a) * Math.cos(h), Math.sin(h), Math.cos(a) * Math.cos(h));
+    const S = dir(this.sunV.value, az, e), M = dir(this.moonV.value, az + 2.5, 0.5 + 0.22 * Math.cos(w)); if (this.omen > 0) M.lerp(dir(this.tmp, this.omenAz, 0.92), smooth(0, 1, this.omen)).normalize();
+    const day = smooth(-0.17, 0.12, e), sunUp = smooth(-0.02, 0.05, e), moonUp = smooth(-0.03, -0.13, e), sol = e > -0.025; this.night = moonUp; this.sd.copy(sol ? S : M); U.uSunDir.value.copy(this.sd);
+    const am = (h: number) => 1 / (Math.sin(h) + 0.15 * Math.pow(93.885 - (90 - h * 57.2958), -1.253)), a = am(sol ? Math.max(0, e) : 0.8), tr = (b: number) => Math.exp(-b * 8000 * a - 9e-6 * 1200 * 1.1 * a);
+    const sy = Math.max(0, S.y), A = U.uAmb.value, g = 1 + this.omen * 0.25; A.setRGB(0.3 + 0.35 * sy, 0.4 + 0.5 * sy, 0.5 + 0.75 * sy).multiplyScalar(day * (1 - 0.5 * this.dusk)); A.r += 0.15 * (1 - day) * g; A.g += 0.22 * (1 - day) * g; A.b += 0.33 * (1 - day) * g;
+    const k = sol ? 10.5 * (1 - 0.35 * this.dusk) * sunUp : 4.2 * moonUp * g, C = U.uSunCol.value; if (sol) C.setRGB(tr(5.5e-6) * k, tr(13e-6) * k, tr(22.4e-6) * k); else C.setRGB(0.6 * k, 0.8 * k, k);
+    this.sun.color.copy(C).multiplyScalar(1 / Math.max(k, 1e-4)); this.sun.intensity = k; this.sunK.value.setScalar(e < -0.2 ? 0 : smooth(-0.2, -0.05, e)); const m = 0.17 * moonUp; this.moonK.value.set(m * 0.62, m * 0.85, m * 1.1); this.look.value.set(moonUp, lerp(0.024, 0.043, this.omen), this.omen, sol ? 1 : 0);
   }
-  private startBake() { this.strip = 0; this.bakeSun.value.copy(this.sd); this.bakeCol.value.copy(U.uSunCol.value); this.cloud.u.uT.value = U.uTime.value; this.cloud.u.uCover.value = this.cover; }
+  private tmp = new THREE.Vector3();
+  private startBake() { this.strip = 0; this.bakeSun.value.copy(this.sd); this.bakeCol.value.copy(U.uSunCol.value); this.bS.value.copy(this.sunV.value); this.bM.value.copy(this.moonV.value); this.bSk.value.copy(this.sunK.value); this.bMk.value.copy(this.moonK.value); this.cloud.u.uT.value = U.uTime.value; this.cloud.u.uCover.value = this.cover; }
   private bakeStrip(i: number) {
     const w = this.c.width / this.STRIPS; this.c.scissorTest = true; this.c.scissor.set(i * w, 0, w, this.c.height); this.cloud.render(this.r, this.c);
   }
@@ -149,5 +163,5 @@ export class Sky {
   /** Caída de la tarde para la victoria (0 = hora normal, 1 = sol en el horizonte). */
   dusk = 0;
   setCover(c: number) { this.cover = c; }
-  get golden() { return 1 - smooth(0.1, 0.45, this.sd.y); }
+  get golden() { return Math.max(this.night, 1 - smooth(0.1, 0.45, this.sunV.value.y)); }
 }
