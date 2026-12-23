@@ -33,7 +33,7 @@ export class Aparicion {
   get marks(): { x: number; z: number }[] { return this.flot ? [this.flot] : []; }
 
   // ---------- aparición ----------
-  private kind(): EnemyKind { const g = this.g, z = ZONES[g.zone].kinds[0][0], sp = SHIPS[EMERALD]; void sp; return { name: crowned(g.save) ? SHADE : NAME, cls: EMERALD, weapon: 0, guns: 0, age: 0.95, faction: 'pirata', hp: Math.max(z.hp * 14, powerOf(g.save, g.st) * 45), dmg: 0, speed: Math.max(11, g.st.speed * 1.3), range: 175, behave: 'andanada', gold: 0.12 }; }
+  private kind(): EnemyKind { const g = this.g, z = ZONES[g.zone].kinds[0][0]; return { name: crowned(g.save) ? SHADE : NAME, cls: EMERALD, weapon: 0, guns: 0, age: 0.95, faction: 'pirata', hp: Math.max(z.hp * 14, powerOf(g.save, g.st) * 45), dmg: 0, speed: Math.max(11, g.st.speed * 1.3), range: 175, behave: 'andanada', gold: 0.12 }; }
   /** Rumbo y sitio nuevos para asomar, o null si aquí no cabe. */
   private place(): Pt | null { const g = this.g, p = g.player.pos; for (let i = 0; i < 24; i++) { const a = g.player.body.yaw + (R() - 0.5) * (0.6 + i * 0.25), x = p.x + Math.sin(a) * FAR, z = p.z + Math.cos(a) * FAR; if (isNew(g.save, x, z) && !g.blocked(x, z, 70) && !g.blocked((x + p.x) / 2, (z + p.z) / 2, 50)) return [x, z]; } return null; }
   /** Empieza el presagio. Devuelve falso si ahora no puede ser. */
@@ -64,7 +64,7 @@ export class Aparicion {
   /** La has hundido tú. */
   slain(e: Vessel) { if (e === this.v && this.phase === 'acecho') { this.reward(true); return true; } if (e.kind!.name === DESERTER) { if (lacks(this.g.save, 'doblon')) this.g.gain('doblon', 1, e.pos); this.desT = 50 + R() * 40; this.g.persist(); return true; } return false; }
   /** Dónde quedan las astillas: donde salió y un poco más allá, siempre en aguas a las que ya llegas. */
-  private wrecks(): Pt[] { const g = this.g, L: Pt[] = [this.at]; let far = 0; for (let i = 0; i < 60 && L.length < 2; i++) { const a = R() * 6.283, d = APART + R() * 500, x = this.at[0] + Math.sin(a) * d, z = this.at[1] + Math.cos(a) * d; far++; if (!g.blocked(x, z, RING + 20) && zoneAt(x, z) <= g.save.bestZone && Math.hypot(x, z) > 500) L.push([x, z]); } void far; return L; }
+  private wrecks(): Pt[] { const g = this.g, L: Pt[] = [this.at]; for (let i = 0; i < 60 && L.length < 2; i++) { const a = R() * 6.283, d = APART + R() * 500, x = this.at[0] + Math.sin(a) * d, z = this.at[1] + Math.cos(a) * d; if (!g.blocked(x, z, RING + 20) && zoneAt(x, z) <= g.save.bestZone && Math.hypot(x, z) > 500) L.push([x, z]); } return L; }
 
   // ---------- cada paso ----------
   step(dt: number) {
@@ -135,7 +135,6 @@ export class Aparicion {
   }
   /** Tras cada hallazgo: guardar y, si era el último, decir adónde ir. */
   private after() { const g = this.g; g.persist(); if (MATS.every(m => !lacks(g.save, m.id))) this.g.ui.zone('Lo tienes todo', 'Alguien paga bien por eso en la Isla de la Tortuga'); }
-  complete() { this.after(); }
   reset() { this.end(); this.drop(); this.v = null; this.told = 0; this.haul = 0; this.flotT = 25; this.desT = 40; this.g.sky.omen = 0; }
 }
 let mat: THREE.Material | null = null, geo: THREE.Mesh | null = null;

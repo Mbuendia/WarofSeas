@@ -37,7 +37,7 @@ export class Ports {
   hit(x: number, z: number, r: number) { for (const o of this.all) { this.berth(o, q); if (Math.hypot(q.x - x, q.z - z) < r) return q; } return null; }
   dockable(p: Vessel): number | null { const i = this.nearest(p.pos.x, p.pos.z); this.dock(i, q); return Math.hypot(q.x - p.pos.x, q.z - p.pos.z) < DOCK.r + p.L * 0.55 ? i : null; }
   /** ¿Hay una isla libre a mano para fundar? */
-  look(p: Vessel) { const g = this.g; this.site = null; if (g.save.ship < 1 || this.g.save.won && false) return; for (const c of g.arch.near(p.pos.x, p.pos.z, [])) { if (Math.hypot(c.x - p.pos.x, c.z - p.pos.z) > c.r + 34 + p.L * 0.5) continue; if (Math.hypot(c.x, c.z) < 800 || MARKETS.some(m => Math.hypot(m.x - c.x, m.z - c.z) < 5) || this.list.some(o => Math.hypot(o.p.x - c.x, o.p.z - c.z) < 420)) continue; this.site = c; return; } }
+  look(p: Vessel) { const g = this.g; this.site = null; if (g.save.ship < 1 || g.esme.on) return; for (const c of g.arch.near(p.pos.x, p.pos.z, [])) { if (Math.hypot(c.x - p.pos.x, c.z - p.pos.z) > c.r + 34 + p.L * 0.5) continue; if (Math.hypot(c.x, c.z) < 800 || MARKETS.some(m => Math.hypot(m.x - c.x, m.z - c.z) < 5) || this.list.some(o => Math.hypot(o.p.x - c.x, o.p.z - c.z) < 420)) continue; this.site = c; return; } }
   spot() { const p = this.g.player.pos; return this.site ? findSite(this.g.arch, this.site, p.x, p.z) : null; }
   /** El muelle se alarga si el barco nuevo no cabe. */
   enter() { const a = this.at; if (a) a.fit(this.len(hullOf(this.g.save))); }
