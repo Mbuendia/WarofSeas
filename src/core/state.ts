@@ -1,6 +1,8 @@
 // Estado guardable y fórmulas de economía. Sin dibujado.
 import { FACTIONS, LAST, MARKETS, MATS, OWN, NO_MODS, PIECES, PLAYABLE, PORT_COST, QUEEN_SEA, SHIPS, ULTS, ULT_SHIP, UPGRADES, WEAPONS, ZONES, autoRate, caste, isPort, type FactionId, type Market, type MatId, type Mods, type Piece, type PieceKind, type PortKind, type ShipClass, type Upgrade, type UpgradeId } from './config';
 
+import { EMERALD, freshOmen, parseOmen, type Omen } from './esmeralda';
+
 /** Puerto fundado: oficio, sitio y rumbo del muelle. */
 export interface PortSave { k: PortKind; x: number; z: number; yaw: number }
 export interface Save {
@@ -16,6 +18,7 @@ export interface Save {
   hull: number; fleet: number[]; recipes: number[];
   /** Materiales de los señores del mar, cuántas veces has hundido a cada uno y lo que ha pasado en la isla de los maestros. */
   mats: Record<MatId, number>; lords: Record<MatId, number>; notes: string[];
+  /** Lo que se sabe de la Esmeralda Negra: cuándo vuelve, dónde ha salido y dónde quedan astillas suyas. */ omen: Omen;
   /** Mejor ritmo de oro por segundo de un viaje: las rutas comerciales pagan una parte. */
   rate: number;
   /** Armas colocadas a mano en cada barco, por su índice en SHIPS. Si falta uno, lleva la colocación de siempre. */
@@ -29,7 +32,7 @@ const none = () => Object.fromEntries(MATS.map(m => [m.id, 0])) as Record<MatId,
 export function newSave(): Save {
   const up = Object.fromEntries(UPGRADES.map(u => [u.id, 0])) as Record<UpgradeId, number>;
   return {
-    v: 2, faction: null, gold: 0, ship: 0, weapon: 0, up, bestZone: 0, legend: 0, won: false, seenIntro: false, queen: false, ports: [], port: -1, seen: '', rate: 0, line: [0], known: 1, goal: -1, hull: -1, fleet: [], recipes: [], mats: none(), lords: none(), notes: [], rig: {}, extra: {},
+    v: 2, faction: null, gold: 0, ship: 0, weapon: 0, up, bestZone: 0, legend: 0, won: false, seenIntro: false, queen: false, ports: [], port: -1, seen: '', rate: 0, line: [0], known: 1, goal: -1, hull: -1, fleet: [], recipes: [], mats: none(), lords: none(), notes: [], omen: freshOmen(), rig: {}, extra: {},
     stats: { earned: 0, sunk: 0, trips: 0, deaths: 0, time: 0 },
     settings: { quality: 2, volume: 0.7, music: 0.7, voces: true, sens: 1, invertY: false, dps: true, auto: true },
   };
@@ -66,7 +69,7 @@ export function stats(s: Save): Stats {
   const m = modsOf(s), c = shipNow(s), x = c.special, w = WEAPONS[weaponOf(s)], u = s.up;
   return {
     hp: c.hp * 1.13 ** u.casco * m.hp,
-    speed: c.speed * (1 + 0.045 * u.velas + 0.02 * u.carena) * m.speed,
+    speed: Math.max(x?.top ?? 0, c.speed * (1 + 0.045 * u.velas + 0.02 * u.carena) * m.speed),
     accel: c.accel * (1 + 0.04 * u.virada),
     turn: c.turn * (1 + 0.07 * u.timon + 0.04 * u.virada) * m.turn,
     boost: 1 + 0.12 * u.remos,
@@ -107,7 +110,7 @@ export function gunStats(t: Stats, k: PieceKind): Gun {
 /** Daño de cada misil o torpedo; 0 si el casco no lleva lanzadores. */
 export function ownDmg(s: Save, t: Stats): number { const x = SHIPS[hullOf(s)].special; if (!x?.own || !weaponOf(s)) return 0; const o = OWN[x.own]; return ((((dpsOf(t) * baseGuns(s)) / gunsOf(s)) / x.dmg) * o.power) / o.n; }
 /** Daño por segundo con los lanzadores incluidos. */
-export function powerOf(s: Save, t: Stats): number { const x = SHIPS[hullOf(s)].special; return dpsOf(t) + (x?.own ? (ownDmg(s, t) * OWN[x.own].n) / OWN[x.own].reload : 0); }
+export function powerOf(s: Save, t: Stats): number { const x = SHIPS[hullOf(s)].special; return (x?.curse ? 0 : dpsOf(t)) + (x?.own ? (ownDmg(s, t) * OWN[x.own].n) / OWN[x.own].reload : 0); }
 export const ultOf = (s: Save) => (s.faction && s.ship >= ULT_SHIP ? ULTS[s.faction] ?? null : null);
 export const hasPerk = (s: Save, i: number) => { const u = ultOf(s); return !!u && s.up.maestria >= u.perks[i].lv; };
 export const portCost = (s: Save) => nice(PORT_COST[Math.min(s.ports.length, PORT_COST.length - 1)] * modsOf(s).cost);
@@ -215,7 +218,8 @@ export function migrate(raw: Record<string, unknown>): Record<string, unknown> {
 export function prestige(s: Save): Save {
   const n = newSave();
   // Las recetas aprendidas no se olvidan, y lo que no se gastó sigue en el arcón.
-  n.known = s.known; n.goal = s.goal > LAST ? s.goal : -1; n.recipes = s.recipes; n.mats = s.mats; n.lords = s.lords; n.notes = s.notes;
+  n.known = s.known; n.goal = s.goal > LAST ? s.goal : -1; n.recipes = s.recipes; n.mats = s.mats; n.lords = s.lords; n.notes = s.notes; n.omen = s.omen; n.fleet = s.fleet.filter(i => i === EMERALD); // un barco indestructible no se queda atrás
+ 
   n.legend = s.legend + 1; n.settings = s.settings; n.stats = s.stats; n.seenIntro = true;
   return n;
 }
@@ -255,7 +259,7 @@ export function parseSave(text: string | null): Save | null {
       up: Object.fromEntries(UPGRADES.map(u => [u.id, int(r.up?.[u.id], 0, 0, topLevel(u))])) as Record<UpgradeId, number>, bestZone: int(r.bestZone, 0, 0, ZONES.length - 1), legend: int(r.legend, 0, 0, 500),
       won: r.won === true, seenIntro: r.seenIntro === true, queen, ports, port: int(r.port, -1, -1, ports.length - 1), seen: typeof r.seen === 'string' ? r.seen : '', rate: num(r.rate, 0),
       line, known: int(r.known, Math.min(LAST, ship + 1), 0, LAST), goal: int(r.goal, -1, -1, SHIPS.length - 1), hull: fleet.includes(r.hull as number) || (r.hull !== ship && line.includes(r.hull as number)) ? (r.hull as number) : -1, fleet, recipes, mats, lords: whole(all(none(), r.lords)), notes: set(r.notes, q => typeof q === 'string' && q.length < 40).slice(0, 60) as string[],
-      rig: parseRig(r.rig), extra: Object.fromEntries(SHIPS.map((c, i) => [i, int((r.extra as Record<number, unknown> | undefined)?.[i], 0, 0, c.extra)]).filter(([, n]) => n)),
+      rig: parseRig(r.rig), omen: parseOmen(r.omen), extra: Object.fromEntries(SHIPS.map((c, i) => [i, int((r.extra as Record<number, unknown> | undefined)?.[i], 0, 0, c.extra)]).filter(([, n]) => n)),
       stats: all(b.stats, r.stats) as Save['stats'],
       settings: { quality: int(s?.quality, b.settings.quality, 0, 2), volume: num(s?.volume, b.settings.volume, 0, 1), music: num(s?.music, b.settings.music, 0, 1), voces: s?.voces !== false, sens: num(s?.sens, 1, 0.2, 2), invertY: s?.invertY === true, dps: s?.dps !== false, auto: s?.auto !== false },
     };

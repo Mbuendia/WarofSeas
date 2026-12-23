@@ -3,7 +3,7 @@ import { MAXH, pieceDepth, pieceMaterial, sailMaterial, shipUniforms, type ShipU
 import { clamp, damp, lerp, smooth, wrapPi } from '../render/shared';
 import { waterH, type Water } from '../render/water';
 import { Body } from './body';
-import { build, type Built, type Slot, type Spec } from './build';
+import { build, dims, type Built, type Slot, type Spec } from './build';
 
 const cache = new Map<string, Built>();
 export const specKey = (s: Spec) => JSON.stringify({ cls: s.cls, faction: s.faction, weapon: s.weapon, guns: s.guns, age: s.age, armor: s.armor, ram: s.ram, sails: s.sails, crewless: !!s.crewless, rig: s.rig });
@@ -18,7 +18,7 @@ interface MastState { hp: number; broken: boolean; ang: number; vel: number; ax:
 export class ShipView {
   root = new THREE.Group(); u: ShipUniforms; b: Built; hull: THREE.Mesh; sails: THREE.Mesh; lid: THREE.Mesh; masts: MastState[] = []; lights: THREE.PointLight[] = []; furl = 0; rowPhase = Math.random() * 6; own: THREE.BufferGeometry | null = null; scale = 1; /** Rumbo al que apuntan las torres, relativo a la proa; null = en reposo. */ aimYaw: number | null = null; /** Cuánto debe girar cada pieza sobre su sitio para apuntar. */ swing: number[] = []; drive = 0;
   constructor(public spec: Spec, share?: ShipView) {
-    this.u = shipUniforms(spec.age); this.b = share?.b ?? getBuilt(spec); const sm = sailMaterial(this.u, spec.faction);
+    const haunt = !!dims(spec.cls).haunt; this.u = shipUniforms(haunt ? 0.94 : spec.age); this.b = share?.b ?? getBuilt(spec); const sm = sailMaterial(this.u, spec.faction, haunt);
     this.hull = new THREE.Mesh(this.b.geo, pieceMaterial(this.u)); this.hull.customDepthMaterial = pieceDepth(this.u); this.sails = new THREE.Mesh(this.b.sails, sm.mat); this.sails.customDepthMaterial = sm.depth;
     for (const m of [this.hull, this.sails]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } this.lid = new THREE.Mesh(this.b.lid, lidMat); this.lid.renderOrder = 3; this.lid.frustumCulled = false; this.root.add(this.hull, this.sails, this.lid); this.initMasts();
   }

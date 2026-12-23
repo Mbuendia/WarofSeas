@@ -171,8 +171,10 @@ bool torn(){ vec2 q=vS.xy; float n=vn(vR.xy*vec2(2.,1.4)+vR.z*2.+vI.y*40.); floa
   float e=min((1.-abs(q.x)),(1.-q.y)*1.3); if(e<(uAge-.45)*.24*(n+.35*nf)) return true; if(uAge>.6&&vn(vR.xy*.85+vR.z+vI.y*70.)*.8+nf*.2>1.02-uAge*.22) return true;
   for(int i=0;i<uSHN;i++){ float d=length((vR-uSH[i].xyz)*vec3(1.,.72,1.))/uSH[i].w; if(d<.65+.5*nf+.2*n) return true; } return false; }`;
 let emblems: THREE.Texture | null = null;
-export function sailMaterial(u: ShipUniforms, f: FactionId) {
-  emblems ??= emblemAtlas(); const F = FACTIONS[f], pat = ['lisa', 'rayas', 'cruz', 'leon', 'barras', 'estrella', 'calavera'].indexOf(F.pattern);
+/** Paño de la Esmeralda Negra: luto y calavera, sea del bando que sea. */
+const LUTO = { pattern: 'calavera', sail: '#1c2021', accent: '#8fd8b6' };
+export function sailMaterial(u: ShipUniforms, f: FactionId, haunt = false) {
+  emblems ??= emblemAtlas(); const F = haunt ? LUTO : FACTIONS[f], pat = ['lisa', 'rayas', 'cruz', 'leon', 'barras', 'estrella', 'calavera'].indexOf(F.pattern);
   const mat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.92, metalness: 0, envMapIntensity: 1.3 });
   hook(mat, 'vela', s => {
     Object.assign(s.uniforms, u, FOG_U(), { uMats: U.uMats, uTime: U.uTime, uEmb: { value: emblems }, uPat: { value: pat }, uC1: { value: new THREE.Color(F.sail) }, uC2: { value: new THREE.Color(F.accent) } });

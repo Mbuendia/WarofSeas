@@ -1,5 +1,5 @@
 /** Música del juego: melodías propias de taberna y de alta mar, tocadas con instrumentos sintetizados. No descarga nada. */
-export type Mood = 'puerto' | 'mar' | 'combate' | 'fin';
+export type Mood = 'puerto' | 'mar' | 'combate' | 'fin' | 'presagio';
 /** Nota: grado MIDI (0 = silencio) y duración en corcheas. */
 export type Note = [number, number];
 const SEMI: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -27,7 +27,12 @@ export const FIN: Song = {
   chords: 'D D G A D G A D'.split(' '),
   tune: tune('A4:2 A4 F#4:2 A4 | D5:2 C#5 D5:3 | B4:2 D5 B4:2 G4 | A4:3 E4:3 | F#4:2 A4 D5:2 F#5 | E5 D5 B4 D5:3 | C#5:2 B4 A4:2 G4 | F#4 E4 D4:3 -'),
 };
-const PLAN: Record<Mood, { song: Song; beat: number }> = { puerto: { song: GIGA, beat: 0.2 }, mar: { song: MAR, beat: 0.3 }, combate: { song: GIGA, beat: 0.158 }, fin: { song: FIN, beat: 0.17 } };
+/** La Esmeralda Negra: un latido, dos cuerdas que no se ponen de acuerdo y un lamento que baja. */
+export const PRESAGIO: Song = {
+  chords: 'Dm Dm Bb A Dm Gm A Dm'.split(' '),
+  tune: tune('D4:3 Eb4:3 | D4:6 | F4:3 E4:3 | C#4:6 | A4:3 Bb4:3 | G4:4 F4:2 | E4:3 C#4:3 | D4:6'),
+};
+const PLAN: Record<Mood, { song: Song; beat: number }> = { puerto: { song: GIGA, beat: 0.2 }, mar: { song: MAR, beat: 0.3 }, combate: { song: GIGA, beat: 0.158 }, fin: { song: FIN, beat: 0.17 }, presagio: { song: PRESAGIO, beat: 0.27 } };
 const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
 
 export class Music {
@@ -58,6 +63,10 @@ export class Music {
     if (this.cur === 'mar') { // arpegio y nota tendida; la melodía entra una vuelta sí y otra no
       this.pluck(t, k === 0 ? b : [0, x[0], x[1], x[2], x[1], x[0]][k], k === 0 ? 0.36 : 0.15); if (k === 0) { this.squeeze(t, b + 12, P.beat * 6, 0.034); this.squeeze(t, f + 12, P.beat * 6, 0.025); }
       if (n && n[0] && this.pass % 2 === 0) { if (hi) this.whistle(t, n[0] + 12, d, 0.075); else this.squeeze(t, n[0], d, 0.08); } return;
+    }
+    if (this.cur === 'presagio') { // late el bajo, las cuerdas graves rozan a medio tono y la tensión sube con cada vuelta
+      if (k === 0) this.drum(t, 62, 0.8); if (k === 1) this.drum(t, 54, 0.5); if (bar % 4 === 3 && k > 2) this.drum(t, 84 + k * 6, 0.3); if (k === 0) { this.squeeze(t, b, P.beat * 6.2, 0.1); this.squeeze(t, b + 12, P.beat * 6.2, 0.05); if (bar % 2) this.squeeze(t, b + 13, P.beat * 6, 0.022); }
+      this.pluck(t, k % 2 ? b + 12 : b + (k === 2 && bar % 2 ? 13 : 24), 0.13); if (this.pass > 0 && k % 2) this.hiss(t, 0.05, 3400, 0.05); if (n && n[0]) { this.whistle(t, n[0] + 12, d, 0.05); this.squeeze(t, n[0], d, 0.05); if (this.pass % 2) this.whistle(t, n[0] + 18, d, 0.02); } return;
     }
     if (this.cur === 'combate') { // tambores de abordaje, bajo a contrapié y la giga por encima
       if (k === 0) this.drum(t, 98, 0.62); else if (k === 3) this.drum(t, 78, 0.5); else if (k === 5 || (k === 2 && bar % 2)) this.drum(t, 128, 0.26); if (k === 2 || k === 4) this.hiss(t, 0.05, 4200, 0.07);

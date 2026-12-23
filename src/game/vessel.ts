@@ -12,15 +12,20 @@ const R = Math.random, v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = 
 export interface Env { fx: Fx; debris: Debris; water: Water; sound: (k: string, p: THREE.Vector3, vol?: number, rate?: number) => void; shake: (p: THREE.Vector3, a: number) => void; /** Dónde está la cámara. */ eye: THREE.Vector3 }
 /** Resplandor del Holandés Errante. */
 export const ANIMAS: [number, number, number, number] = [0.16, 1.1, 0.66, 0.3];
+const AURAS: Record<string, [number, number, number, number]> = { holandes: ANIMAS, esmeralda: [0.08, 0.9, 0.42, 0.2] };
+/** Resplandor propio de un barco, si lo tiene. */
+export const aura = (cls: number) => AURAS[SHIPS[cls].id];
 interface Half { view: ShipView; body: Body }
 /** Un barco en juego: cuerpo flotante, casco dañable, armas y hundimiento. */
 export class Vessel {
   view: ShipView; body: Body; hp: number; hpMax: number; reloadT = [0, 0]; /** Lo que le falta a cada pieza para volver a disparar, y a qué ritmo se carga. */ gunT: number[] = []; gunRate: number[] = []; queue: { t: number; slot: Slot; aim: THREE.Vector3 }[] = []; burn = 0; burnDps = 0; burnAcc = 0; burnMine = false; sinkT = -1; halves: Half[] = []; dead = false; lastHit = -99; ramT = 0; sinceHit = 99; row = 0; furl = 0; steer = 0; boost = 1; splitZ = 0; fireAt: THREE.Vector3[] = []; /** Metros que va por debajo de su línea de flotación, a propósito. */ deep = 0;
   // IA
   ai = { mode: 'ronda' as 'ronda' | 'combate' | 'huida', wander: R() * 6.28, t: 0, stun: 0, side: R() < 0.5 ? 1 : -1, seen: R(), /** Barco de la IA con el que pelea o del que huye; null = va contigo. */ foe: null as Vessel | null }; scale: number; smoke = 0;
-  constructor(public spec: Spec, scene: THREE.Object3D, hp: number, public kind: EnemyKind | null) { this.view = new ShipView(spec); this.scale = kind?.scale ?? 1; this.view.scale = this.scale; this.body = new Body(this.view.b.hull); this.hp = this.hpMax = hp; if (SHIPS[spec.cls].id === 'holandes') this.view.u.uGlow.value.set(...ANIMAS); scene.add(this.view.root); }
+  constructor(public spec: Spec, scene: THREE.Object3D, hp: number, public kind: EnemyKind | null) { this.view = new ShipView(spec); this.scale = kind?.scale ?? 1; this.view.scale = this.scale; this.body = new Body(this.view.b.hull); this.hp = this.hpMax = hp; const A = aura(spec.cls); if (A) this.view.u.uGlow.value.set(...A); scene.add(this.view.root); }
   get d() { return this.view.b.hull.d; } get L() { return this.d.L * this.scale; } get B() { return this.d.B * this.scale; } get alive() { return this.sinkT < 0 && !this.dead; }
   get pos() { return this.body.pos; }
+  /** Bajo el agua a propósito: ni se le ve ni se le da. */
+  get hidden() { return this.deep > 6; }
   local(p: THREE.Vector3, o = v1) { return this.body.toLocal(o.copy(p)).divideScalar(this.scale); }
   world(p: THREE.Vector3, o = new THREE.Vector3()) { return this.body.toWorld(o.copy(p).multiplyScalar(this.scale)); }
   /** ¿Toca el casco, un palo o una vela? Devuelve dónde. */

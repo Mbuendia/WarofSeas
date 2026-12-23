@@ -121,3 +121,13 @@ body.jefe .avisos{bottom:204px!important}.avisos{position:absolute;left:50%;bott
 @media (max-height:560px) and (min-aspect-ratio:1/1){.at{left:calc(var(--sl) + 2px);top:10px}.at h2{font-size:27px}.at p{font-size:15px;margin:2px 0 0}.armando .avisos,.tactil.armando .avisos{top:12px}.listo{right:var(--sr);top:10px;font-size:21px;padding:11px 20px 13px}.ab{gap:12px;padding:7px var(--sr) var(--sb) var(--sl)}#arosa{width:92px;height:92px}.ap{gap:6px}.ak,.aa{display:flex;flex-wrap:nowrap;gap:5px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}.ak button,.aa button{min-height:42px;padding:6px 11px 7px;font-size:16px;flex:none}.tactil .aa .fl{display:none}.aa em{flex:1 0 4px}}
 @media (max-aspect-ratio:1/1){.ab{grid-template-columns:1fr;justify-items:center;padding:8px 14px 14px;gap:6px}.ak,.aa{display:flex;flex-wrap:wrap;justify-content:center}.aa em{display:none}.at{left:18px;top:14px}.at h2{font-size:34px}.at p{font-size:16px;max-width:60vw}.listo{right:16px;top:14px}#arosa{width:96px;height:96px}}
 @media (prefers-reduced-motion:reduce){.capa,.libro,.cartel{transition-duration:.01s}}
+
+/* Escenas: dos franjas negras y fuera los mandos */
+body::before,body::after{content:'';position:fixed;left:0;right:0;height:0;background:#000;z-index:4;transition:height .5s;pointer-events:none}
+body::before{top:0}body::after{bottom:0}
+body.cine::before,body.cine::after{height:9vh}
+body.cine .capa,body.cine #tactil,body.cine #dps{opacity:0;pointer-events:none}
+body.jefe .tarea{opacity:0}
+.trato{list-style:none;margin:0 0 16px;padding:0}.trato li{display:grid;grid-template-columns:18px 1fr auto;gap:2px 11px;align-items:center;padding:10px 0;border-top:1px solid var(--linea);font-size:20px}.trato i{width:14px;height:14px;transform:rotate(45deg);border-radius:2px}.trato em{font-style:normal;color:var(--tenue)}.trato .si em{color:#6fd6a8}.trato span{grid-column:2/4;color:var(--tenue);font-size:17px;line-height:1.2}#jack .precio{width:100%}
+@media (max-height:560px){.trato li{font-size:17.5px;padding:6px 0}.trato span{font-size:15px}}
+.ulti.dos{bottom:100px}.tactil .ulti.dos{right:calc(var(--sr,18px) + 190px);bottom:calc(var(--sb,14px) + 8px)}

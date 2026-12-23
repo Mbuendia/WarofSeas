@@ -13,7 +13,7 @@ export type Fit = '' | 'fuera' | 'estorbo' | 'junta' | 'tapada' | 'tapa' | 'bajo
 export const WHY: Record<Fit, string> = { '': '', fuera: 'Se sale de la cubierta', estorbo: 'Ahí no cabe', junta: 'Demasiado cerca de otra pieza', tapada: 'Algo le tapa el tiro', tapa: 'Le taparía el tiro a otra pieza', bajo: 'Bajo cubierta solo cabe la pieza del arsenal', fijo: 'Este barco tiene sus puntos fijos' };
 
 /** Cañones que van en torres: giran solos y no se colocan. El submarino no tiene cubierta donde poner más. */
-export const barrels = (d: Def) => (d.k < 10 ? 0 : d.k === 10 ? 8 : d.k === 11 ? 12 : d.k < 14 ? 4 : 99);
+export const barrels = (d: Def) => (d.haunt ? 99 : d.k < 10 ? 0 : d.k === 10 ? 8 : d.k === 11 ? 12 : d.k < 14 ? 4 : 99);
 const cache = new Map<Def, Deck>();
 export function deckOf(d: Def): Deck {
   let c = cache.get(d); if (c) return c;

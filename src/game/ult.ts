@@ -7,7 +7,7 @@ import type { Spec } from '../ships/build';
 import { ready, warm } from '../ships/forge';
 import { P } from './fx';
 import type { Game } from './game';
-import { ANIMAS, Vessel, collide } from './vessel';
+import { Vessel, aura, collide } from './vessel';
 
 const R = Math.random, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a = V(), b = V();
 interface Spout { m: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; on: boolean; x: number; z: number; yaw: number; t: number; bend: number }
@@ -26,7 +26,7 @@ function spout(): Spout {
 export class Ult {
   charge = 0; left = 0; total = 1; extra = 0; allies: Vessel[] = []; private gone = 0; spouts = [spout(), spout()]; /** Círculo que se pinta en el mar mientras dura. */ mark: { x: number; z: number; r: number } | null = null; private acc = 0; private tick = 0; private ring = 0; private told = false; private center = V(); private glow = 0;
   constructor(private g: Game) {}
-  get def() { return ultOf(this.g.save); } get on() { return this.left > 0; } get ready() { return !!this.def && this.charge >= 1 && !this.on; } private get id() { return this.g.save.faction; } perk(i: number) { return hasPerk(this.g.save, i); }
+  get def() { return this.g.mal.worn ? null : ultOf(this.g.save); } get on() { return this.left > 0; } get ready() { return !!this.def && this.charge >= 1 && !this.on; } private get id() { return this.g.save.faction; } perk(i: number) { return hasPerk(this.g.save, i); }
   /** Daño por segundo de referencia: lo que pega el barco con cañón o, si no tiene, embistiendo. */
   private get base() { const s = this.g.st; return Math.max(dpsOf(s), s.ram / 5.5); }
   get power() { return this.base * this.g.st.ult; }
@@ -35,13 +35,13 @@ export class Ult {
   get ram() { return this.is('noruega') ? 2.6 * this.g.st.ult : this.is('aragon') && this.perk(2) ? 3 : 1; }
   get reload() { return this.is('aragon') ? 0.5 : 1; } get armor() { return this.is('aragon') ? 0.25 : 1; } get safeBow() { return this.is('noruega'); }
   get gold() { return this.is('venecia') && this.perk(0) ? 1.5 : 1; } get loot() { return this.is('almohade') && this.perk(1) ? 2 : 1; }
-  gain(k: number) { if (!this.def || this.on) return; this.charge = Math.min(1, this.charge + k * this.g.st.charge); if (this.charge >= 1 && !this.told) { this.told = true; this.g.audio.play('listo'); this.g.input.rumble(0.3, 0.5, 200); } }
+  gain(k: number) { this.g.mal.gain(k); if (!this.def || this.on) return; this.charge = Math.min(1, this.charge + k * this.g.st.charge); if (this.charge >= 1 && !this.told) { this.told = true; this.g.audio.play('listo'); this.g.input.rumble(0.3, 0.5, 200); } }
   dealt(n: number) { this.gain(n / (this.base * 40)); } hurt(n: number) { this.gain((n / this.g.player.hpMax) * 0.5); }
   private allySpec(): Spec { const s = this.g.save, me = this.g.player.spec; return { ...me, rig: undefined, faction: 'venecia', cls: s.ship, guns: Math.min(me.guns, SHIPS[s.ship].gunsMax), age: 0.3, sails: 2, armor: Math.max(1, me.armor) }; }
   prepare() { if (this.id === 'venecia' && this.def) void warm(this.allySpec()); }
   clear() { this.left = 0; this.glow = 0; this.allies.forEach(v => v.dispose()); this.allies = []; this.spouts.forEach(s => { s.on = false; s.m.visible = false; }); this.mark = null; }
   /** Punto del mar al que mira la cámara. */
-  private look(max: number) { const g = this.g, d = g.cam.getWorldDirection(a), c = g.cam.position, p = g.player.pos, y = Math.atan2(d.x, d.z); let D = max; if (d.y < -0.004) { const k = c.y / -d.y; D = Math.hypot(c.x + d.x * k - p.x, c.z + d.z * k - p.z); } D = clamp(D, 12, max); if (g.aim.lock) return g.aim.lock.pos.clone(); return V(p.x + Math.sin(y) * D, 0, p.z + Math.cos(y) * D); }
+  look(max: number) { const g = this.g, d = g.cam.getWorldDirection(a), c = g.cam.position, p = g.player.pos, y = Math.atan2(d.x, d.z); let D = max; if (d.y < -0.004) { const k = c.y / -d.y; D = Math.hypot(c.x + d.x * k - p.x, c.z + d.z * k - p.z); } D = clamp(D, 12, max); if (g.aim.lock) return g.aim.lock.pos.clone(); return V(p.x + Math.sin(y) * D, 0, p.z + Math.cos(y) * D); }
   cast(): boolean {
     const g = this.g, u = this.def, p = g.player; if (!u || !this.ready || !p.alive) return false; if (this.id === 'venecia' && !ready(this.allySpec())) { this.prepare(); g.ui.toast('La Serenísima todavía apareja los barcos'); return false; }
     this.charge = 0; this.told = false; this.extra = 0; this.acc = this.tick = this.ring = 0; let dur = u.dur; if (this.id === 'genova' && this.perk(2)) dur *= 2; if (this.id === 'venecia' && this.perk(2)) dur += 10; this.left = this.total = dur; g.ui.zone(u.name, u.desc); g.shake(0.35); g.input.rumble(1, 0.8, 500); g.audio.play('cuerno'); g.post.flash = 0.16;
@@ -58,7 +58,7 @@ export class Ult {
   /** Rayo quebrado del cielo al palo. */
   bolt(p: THREE.Vector3) { const fx = this.g.fx; let x = p.x + (R() - 0.5) * 26, z = p.z + (R() - 0.5) * 26; for (let i = 0; i < 26; i++) { const f = i / 25, y = 85 * (1 - f) + 2; x = lerp(x + (R() - 0.5) * 9, p.x, f * f * 0.4); z = lerp(z + (R() - 0.5) * 9, p.z, f * f * 0.4); const q = V(x, y, z); fx.add(P.estrella, q, 0, -26, 0, 0.16 + R() * 0.16, 2.2, 0.6, 0.62, 0.8, 1, 1); if (i % 5 === 2) for (let k = 1; k < 5; k++) fx.add(P.estrella, V(x + k * (R() - 0.4) * 4, y - k * 2.4, z + k * (R() - 0.4) * 4), 0, -20, 0, 0.14, 1.1, 0.3, 0.6, 0.78, 1, 0.8); } for (let i = 0; i < 26; i++) fx.add(P.chispa, V(p.x, p.y + 3, p.z), (R() - 0.5) * 26, R() * 18, (R() - 0.5) * 26, 0.4 + R() * 0.4, 0.1, 0.03, 0.7, 0.85, 1, 1); this.g.post.flash = Math.max(this.g.post.flash, 0.28); this.g.audio.play('trueno', p, 1); }
   step(dt: number) {
-    const g = this.g, p = g.player; g.post.flash = Math.max(0, g.post.flash - dt * 1.6); { const want = this.is('aragon') ? 1 : this.is('noruega') ? 0.7 : 0, w = p.view.u.uGlow.value; this.glow = damp(this.glow, want, want ? 7 : 3, dt); if (this.id === 'aragon') w.set(1.5, 0.75, 0.16, this.glow); else w.set(0.35, 0.8, 1.4, this.glow); if (this.glow < ANIMAS[3] && SHIPS[p.spec.cls].id === 'holandes') w.set(...ANIMAS); } if (!this.def) return; this.gain(dt / 170); for (const s of this.spouts) if (s.on) this.stepSpout(s, dt);
+    const g = this.g, p = g.player; g.post.flash = Math.max(0, g.post.flash - dt * 1.6); { const want = this.is('aragon') ? 1 : this.is('noruega') ? 0.7 : 0, w = p.view.u.uGlow.value; this.glow = damp(this.glow, want, want ? 7 : 3, dt); if (this.id === 'aragon') w.set(1.5, 0.75, 0.16, this.glow); else w.set(0.35, 0.8, 1.4, this.glow); const A = aura(p.spec.cls); if (A && this.glow < A[3]) w.set(...A); } if (!this.def) return; this.gain(dt / 170); for (const s of this.spouts) if (s.on) this.stepSpout(s, dt);
     if (this.allies.length) this.stepAllies(dt); if (!this.on) return; const was = this.left; this.left -= dt; const end = this.left <= 0, t = this.total - this.left; this.tick += dt; const hit = this.tick >= 0.25; if (hit) this.tick -= 0.25; const pw = this.power * 0.25; void was;
     switch (this.id) {
       case 'noruega': { const y = p.body.yaw, k = clamp(p.body.speed / 12); for (let i = 0; i < 3; i++) { const sd = R() < 0.5 ? 1 : -1; p.world(a.set(sd * p.d.B * (0.2 + R() * 0.35), 0.3, p.d.L * (0.3 + R() * 0.18)), a); a.y = waterH(a.x, a.z, 0) + 0.3; const ox = Math.cos(y) * sd, oz = -Math.sin(y) * sd; g.fx.sheet(a, ox * (3 + R() * 4) * k + p.body.vel.x * 0.5, (2.5 + R() * 3) * k, oz * (3 + R() * 4) * k + p.body.vel.z * 0.5, 0.6 + R() * 0.3, 0.6, 1.6 + p.B * 0.14, a.y); g.fx.add(P.bruma, a, ox * 4 * k, 1.4, oz * 4 * k, 0.9 + R() * 0.6, 0.7, 2.4 + p.B * 0.2, 0.86, 0.95, 1.06, 0.4); } if (R() < dt * 2.2) { g.sky.dusk = g.sky.dusk; g.post.flash = Math.max(g.post.flash, 0.05); } if (R() < 0.6) { p.world(a.set((R() - 0.5) * p.d.B, p.d.F + R() * 4, (R() - 0.5) * p.d.L * 0.7), a); g.fx.add(P.chispa, a, p.body.vel.x * 0.6 + (R() - 0.5) * 3, 1 + R() * 3, p.body.vel.z * 0.6 + (R() - 0.5) * 3, 0.5, 0.08, 0.03, 0.5, 0.8, 1, 0.9); } break; }
