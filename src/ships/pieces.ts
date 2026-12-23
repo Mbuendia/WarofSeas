@@ -18,7 +18,7 @@ class Buf { a: Float32Array; n = 0; constructor(public size: number, cap = 4096)
   done() { return this.a.slice(0, this.n); } }
 
 /** La tripulación no vuela a su sitio como una tabla: aparece de pie. */
-const CREW = new Set(['marinero', 'remero', 'timonel', 'ballestero', 'artillero', 'pirata', 'carpintero']);
+const CREW = new Set(['marinero', 'remero', 'timonel', 'ballestero', 'artillero', 'pirata', 'carpintero', 'capitan']);
 /** Constructor de piezas. Cada pieza lleva orden de montaje, semilla y etiqueta, así puede volar a su sitio o saltar en pedazos. */
 export class PB {
   pos = new Buf(3); nor = new Buf(3); uv = new Buf(2); col = new Buf(3); mat = new Buf(4); piv = new Buf(3); inf = new Buf(4); rig = new Buf(4); idx: number[] = [];
@@ -108,8 +108,8 @@ export const TR = (x: number, y: number, z: number, ry = 0, s = 1, rx = 0, rz = 
 const TUNICS = ['#7a5a3a', '#6b3a2a', '#4a5a4a', '#8a7a55', '#3e4a63', '#93683a', '#5a4058'], HAIR = ['#2a1a10', '#4a2c16', '#7a4a20', '#8f7a50', '#1a1512'], SKIN = ['#c89070', '#b07850', '#8a5a3a', '#d0a080', '#6e4630'];
 export type Pose = 'pie' | 'rema' | 'martillo' | 'ballesta' | 'timonel' | 'sentado' | 'brazos';
 /** Un marinero de cuerpo entero. En 'rema' el torso y los brazos los mueve la GPU siguiendo el remo. */
-export function sailor(b: PB, tag: string, order: number, at: V3, yaw: number, pose: Pose, o: { lock?: V3[]; grip?: number[]; helmet?: boolean; tunic?: string; seed?: number } = {}) {
-  const k = o.seed ?? Math.floor(b.r() * 1000), pick = <T,>(a: T[], n: number) => a[(k * 7 + n * 13) % a.length], skin: Mat = { c: pick(SKIN, 1), l: M.piel, r: 0.68 }, tun: Mat = { c: o.tunic ?? pick(TUNICS, 2), l: M.lona }, hair: Mat = { c: pick(HAIR, 3), l: M.paja }, pant: Mat = { c: pick(['#3a2f26', '#4a4236', '#2e3236'], 4), l: M.lona }, base = b.mx, seated = pose === 'rema' || pose === 'sentado';
+export function sailor(b: PB, tag: string, order: number, at: V3, yaw: number, pose: Pose, o: { lock?: V3[]; grip?: number[]; helmet?: boolean; tunic?: string; seed?: number; /** Color de la piel, si no es de los vivos. */ skin?: string } = {}) {
+  const k = o.seed ?? Math.floor(b.r() * 1000), pick = <T,>(a: T[], n: number) => a[(k * 7 + n * 13) % a.length], skin: Mat = { c: o.skin ?? pick(SKIN, 1), l: M.piel, r: 0.68 }, tun: Mat = { c: o.tunic ?? pick(TUNICS, 2), l: M.lona }, hair: Mat = { c: pick(HAIR, 3), l: M.paja }, pant: Mat = { c: pick(['#3a2f26', '#4a4236', '#2e3236'], 4), l: M.lona }, base = b.mx, seated = pose === 'rema' || pose === 'sentado';
   const m = TR(at[0], at[1], at[2], yaw), w = (p: V3): V3 => { const v = new THREE.Vector3(...p).applyMatrix4(base ? base.clone().multiply(m) : m); return [v.x, v.y, v.z]; };
   const hip = seated ? 0.42 : 0.9, keepRig = b.rigv, keepPiv = b.pivot;
   b.at(m, () => {

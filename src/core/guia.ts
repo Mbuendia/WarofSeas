@@ -1,10 +1,12 @@
 import { LORDS, MARKETS, MATS, PIRATE_ISLAND, SHIPS, type MatId } from './config';
+import { emeraldSpots } from './esmeralda';
 import type { Save } from './state';
 
 /** Sitio donde se consigue un material: con x y z, un círculo de radio r en la carta y una marca en la brújula; solo con `zone`, ese mar entero; sin nada, una pista escrita. */
 export interface Spot { text: string; x?: number; z?: number; r?: number; zone?: number }
 /** Dónde se consigue un material. */
-export function matSpots(_s: Save, id: MatId): Spot[] {
+export function matSpots(s: Save, id: MatId): Spot[] {
+  const E = emeraldSpots(s, id); if (E) return E;
   const text = MATS.find(m => m.id === id)!.from, M = MARKETS.find(m => m.id === id), L = LORDS.find(l => l.id === id);
   if (M) return [{ text, x: M.x, z: M.z, r: 330 }];
   if (L) return [{ text, zone: L.sea }];

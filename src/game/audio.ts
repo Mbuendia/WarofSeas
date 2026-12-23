@@ -43,9 +43,20 @@ export class Audio2 {
       case 'llamarada': this.burst(t, 1.3, 260 * r, 1500, 'bandpass', 0.6, 1, o); this.burst(t + 0.1, 1.6, 900, 120, 'lowpass', 0.6, 0.8, o, 0.6); break;
       case 'viento': this.burst(t, 2.4, 240 * r, 900, 'bandpass', 2.4, 0.9, o, 0.8); this.burst(t + 0.2, 2.6, 1500, 300, 'bandpass', 3, 0.3, o); break;
       case 'misil': this.burst(t, 1.5, 420 * r, 3200, 'bandpass', 0.8, 0.8, o, 0.4); this.burst(t, 0.5, 900 * r, 90, 'lowpass', 0.7, 0.9, o); break;
+      case 'arpon': this.tone(t, 0.22, 210 * r, 60, 'sawtooth', 0.4, o); this.burst(t, 0.5, 900 * r, 3600, 'bandpass', 1.6, 0.5, o); this.tone(t, 0.7, 880 * r, 300 * r, 'sine', 0.09, o, 0.05); break;
+      case 'cadena': for (let i = 0; i < 9; i++) { const q = t + i * 0.045 + Math.random() * 0.03; this.burst(q, 0.05, (3200 + Math.random() * 2600) * r, 1800, 'bandpass', 7, 0.5, o); this.tone(q, 0.07, (1500 + Math.random() * 900) * r, 1300 * r, 'triangle', 0.07, o); } break;
+      case 'gemido': for (const [q, d] of [[62, 0], [65.5, 0.2], [93, 0.5]]) this.tone(t + d, 3.4 - d, q * r * 1.25, q * r * 0.72, 'sawtooth', 0.17, o, 1.1); this.burst(t, 3.2, 300 * r, 130, 'bandpass', 5, 0.7, o, 0.5); break;
+      case 'grito': this.scream(t, r, o); break;
       case 'cohete': this.burst(t, 0.9, 700, 2800, 'bandpass', 3, 0.22, o); break;
     }
   }
+  /** Un marinero muerto de miedo: garganta de sierra que sube y se quiebra, filtrada por los formantes de una «a». */
+  private scream(t: number, r: number, out: AudioNode) {
+    const c = this.c!, dur = 0.9 + Math.random() * 0.7, src = c.createGain(), env = c.createGain(); env.gain.setValueAtTime(0.0001, t); env.gain.exponentialRampToValueAtTime(0.9, t + 0.07); env.gain.setValueAtTime(0.9, t + dur * 0.6); env.gain.exponentialRampToValueAtTime(0.0001, t + dur); env.connect(out);
+    const f = 300 * r, vib = c.createOscillator(), vg = c.createGain(); vib.frequency.value = 8.5; vg.gain.setValueAtTime(4, t); vg.gain.linearRampToValueAtTime(38, t + dur); vib.connect(vg); vib.start(t); vib.stop(t + dur + 0.05);
+    for (const [type, k, g] of [['sawtooth', 1, 0.5], ['square', 1.006, 0.16]] as const) { const o = c.createOscillator(), a = c.createGain(); o.type = type; a.gain.value = g; o.frequency.setValueAtTime(f * k, t); o.frequency.exponentialRampToValueAtTime(f * 1.9 * k, t + dur * 0.28); o.frequency.setValueAtTime(f * 1.9 * k, t + dur * 0.55); o.frequency.exponentialRampToValueAtTime(f * 0.95 * k, t + dur); vg.connect(o.frequency); o.connect(a).connect(src); o.start(t); o.stop(t + dur + 0.05); }
+    for (const [hz, q, g] of [[820, 7, 1.1], [1280, 9, 0.8], [2750, 9, 0.35]]) { const b = c.createBiquadFilter(), a = c.createGain(); b.type = 'bandpass'; b.frequency.value = hz * (0.92 + r * 0.08); b.Q.value = q; a.gain.value = g; src.connect(b).connect(a).connect(env); } this.burst(t, dur * 0.9, 1900, 1300, 'bandpass', 1.6, 0.12, out);
+  }
   /** Viento, mar y música según lo que pasa. */
-  update(sea: number, speed: number) { const c = this.c; if (!c) return; const t = c.currentTime; this.sea.gain.setTargetAtTime(0.10 + sea * 0.11 + speed * 0.05, t, 0.6); this.wind.gain.setTargetAtTime(0.012 + sea * 0.03, t, 0.8); if (this.music) { this.music.mood = this.mood; if (this.songs > 0 && !this.cantadas.ok) this.music.tick(t + 0.25); } }
+  update(sea: number, speed: number) { const c = this.c; if (!c) return; const t = c.currentTime; this.sea.gain.setTargetAtTime(0.10 + sea * 0.11 + speed * 0.05, t, 0.6); this.wind.gain.setTargetAtTime(0.012 + sea * 0.03, t, 0.8); if (this.music) { const tenso = this.mood === 'presagio'; this.cantadas.tense(tenso); this.music.mood = this.mood; if (this.songs > 0 && (tenso || !this.cantadas.ok)) this.music.tick(t + 0.25); } }
 }

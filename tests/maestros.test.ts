@@ -9,7 +9,7 @@ const who = (id: SpotId) => RESIDENTS.find(r => r.id === id)!;
 
 describe('isla de los maestros', () => {
   it('cada barco de receta tiene un maestro, y solo uno', () => {
-    const special = SHIPS.map((x, i) => (x.special ? i : -1)).filter(i => i >= 0);
+    const special = SHIPS.map((x, i) => (x.special && !x.special.gift ? i : -1)).filter(i => i >= 0);
     expect(RESIDENTS.map(r => shipIndex(r.ship)).sort((a, b) => a - b)).toEqual(special);
   });
   it('la llamada del Buzo solo vale entera y en orden', () => {

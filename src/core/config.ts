@@ -27,12 +27,12 @@ export const FACTIONS: Record<FactionId, Faction> = {
 export const PLAYABLE: FactionId[] = ['noruega', 'genova', 'venecia', 'bizancio', 'aragon', 'almohade'];
 
 /** Rango de un barco y de su receta, de más corriente a más raro. */
-export type Rank = 'comun' | 'raro' | 'epico' | 'legendario' | 'mitico';
+export type Rank = 'comun' | 'raro' | 'epico' | 'legendario' | 'mitico' | 'unico';
 export const RANKS: Record<Rank, { name: string; color: string }> = {
-  comun: { name: 'Común', color: '#b9c4be' }, raro: { name: 'Raro', color: '#5fb4e8' }, epico: { name: 'Épico', color: '#c08bf0' }, legendario: { name: 'Legendario', color: '#f0bd4d' }, mitico: { name: 'Mítico', color: '#ff6f61' },
+  comun: { name: 'Común', color: '#b9c4be' }, raro: { name: 'Raro', color: '#5fb4e8' }, epico: { name: 'Épico', color: '#c08bf0' }, legendario: { name: 'Legendario', color: '#f0bd4d' }, mitico: { name: 'Mítico', color: '#ff6f61' }, unico: { name: 'Único', color: '#4fe3a4' },
 };
-/** Lo que sueltan los señores del mar y la Reina Negra, y lo que se compra en las islas de comercio. */
-export type MatId = 'ambar' | 'fuego' | 'plata' | 'alma' | 'caldera' | 'corona' | 'perla' | 'cedro' | 'azufre' | 'seda' | 'acero';
+/** Lo que sueltan los señores del mar y la Reina Negra, lo que se compra en las islas de comercio y lo que solo aparece persiguiendo a la Esmeralda Negra. */
+export type MatId = 'ambar' | 'fuego' | 'plata' | 'alma' | 'caldera' | 'corona' | 'perla' | 'cedro' | 'azufre' | 'seda' | 'acero' | 'jiron' | 'doblon' | 'astilla';
 export const MATS: { id: MatId; name: string; color: string; from: string }[] = [
   { id: 'ambar', name: 'Ámbar de tormenta', color: '#e9a23b', from: 'El Jarl de Ámbar, en la Ruta del Ámbar' },
   { id: 'fuego', name: 'Fuego eterno', color: '#ff6a2a', from: 'La Salamandra, en el Mar de las Galeras' },
@@ -45,6 +45,9 @@ export const MATS: { id: MatId; name: string; color: string; from: string }[] = 
   { id: 'azufre', name: 'Azufre', color: '#e8dc4a', from: 'Se compra en la Isla del Azufre, en las Aguas de la Pólvora' },
   { id: 'seda', name: 'Velas de seda', color: '#f0a8c4', from: 'Se compran en la Isla de la Seda, en el Golfo de los Galeones' },
   { id: 'acero', name: 'Planchas de acero', color: '#8fb4d0', from: 'Se compran en la Isla de la Fragua, en la Línea de Batalla' },
+  { id: 'jiron', name: 'Jirón de vela negra', color: '#6fd6a8', from: 'Flota a la deriva en cualquier mar: busca una luz verde entre la bruma' },
+  { id: 'doblon', name: 'Doblón sin rostro', color: '#c9d18a', from: 'Lo llevan los Desertores de la Esmeralda, que te siguen de mar en mar' },
+  { id: 'astilla', name: 'Astilla de la quilla', color: '#2fb47c', from: 'En el fondo, por donde pasó la Esmeralda. Quédate dentro del círculo hasta que suba' },
 ];
 /** Barco de receta: solo lo lleva el jugador. Sus números multiplican los del mejor barco de línea que tengas, así que no se queda viejo. */
 export interface Special {
@@ -52,8 +55,9 @@ export interface Special {
   need: number; mats: Partial<Record<MatId, number>>;
   hp: number; speed: number; turn: number; ram: number; dmg: number;
   gold?: number; loot?: number; burn?: number; regen?: number; /** Multiplica el daño que recibe. */ armor?: number; /** Parte de los disparos que lo atraviesan sin hacerle nada. */ ghost?: number;
-  /** Lanzadores fijos. */ own?: 'misil' | 'torpedo'; /** Puede sumergirse. */ dive?: boolean;
+  /** Lanzadores fijos. */ own?: 'misil' | 'torpedo' | 'arpon'; /** Puede sumergirse. */ dive?: boolean;
   /** No se compra: te lo entregan al reunir los materiales. El texto dice dónde. Hasta saber la receta no aparece en ninguna lista. */ gift?: string;
+  /** Maldito: nada le hace daño ni lo frena, los barcos menores huyen de él y lleva dos definitivas propias. */ curse?: boolean; /** Metros por segundo que alcanza como poco. */ top?: number;
   trait: string;
 }
 export interface ShipClass {
@@ -92,12 +96,13 @@ const RECETAS: ShipClass[] = [
   X('monitor', 'legendario', 'Monitor', '1862', 'Casi no asoma del agua: una coraza, dos torres y mucho humo.', 45000000000, 4, 4, { need: 10, mats: { caldera: 2, acero: 2 }, hp: 1.35, speed: 0.98, turn: 1.25, ram: 1.4, dmg: 1.25, armor: 0.6, trait: 'Recibe un 40 % menos de daño' }),
   X('lanzamisiles', 'legendario', 'Crucero lanzamisiles', 'De otro siglo', 'Los planos hablan de flechas que buscan solas su blanco. La herrera jura que funcionan.', 1300000000000, 4, 4, { need: 11, mats: { caldera: 2, azufre: 3, corona: 1 }, hp: 1.05, speed: 1.18, turn: 1.15, ram: 0.8, dmg: 0.75, own: 'misil', trait: 'Ocho misiles que persiguen al enemigo, a cualquier banda' }),
   X('submarino', 'mitico', 'Nautilo', 'Nadie sabe cuándo', 'El único barco que se hunde cuando quiere.', 3300000000000, 1, 1, { need: 11, mats: { perla: 2, acero: 2, corona: 1 }, hp: 0.9, speed: 1.15, turn: 1.35, ram: 1.6, dmg: 0.35, own: 'torpedo', dive: true, trait: 'Se sumerge: nadie te ve ni te da. Torpedos a proa' }),
+  X('esmeralda', 'unico', 'Esmeralda Negra', 'Fuera del tiempo', 'Hizo un trato para no hundirse nunca. El mar todavía espera cobrarlo.', 0, 1, 1, { need: 8, mats: { jiron: 4, doblon: 3, astilla: 2 }, hp: 1, speed: 1.5, turn: 1.5, ram: 2.4, dmg: 1, own: 'arpon', dive: true, curse: true, top: 30, gift: 'Te espera en la Isla de la Tortuga', trait: 'Indestructible y el más rápido. Se sumerge, espanta a los menores y tira arpones de ánimas' }),
 ];
 export const SHIPS: ShipClass[] = [...LINEA, ...RECETAS];
 /** Barco de línea al que equivale un casco: manda en todo lo que depende del tamaño. */
 export const caste = (cls: number) => SHIPS[cls].special?.need ?? cls;
 /** Andanada de los lanzadores fijos: `power` son segundos del daño del barco de línea que reparte cada salva. */
-export const OWN = { misil: { name: 'Misiles', n: 8, reload: 10, power: 6, range: 1.7, speed: 62 }, torpedo: { name: 'Torpedos', n: 4, reload: 7, power: 7.5, range: 1.15, speed: 36 } } as const;
+export const OWN = { misil: { name: 'Misiles', n: 8, reload: 10, power: 6, range: 1.7, speed: 62 }, torpedo: { name: 'Torpedos', n: 4, reload: 7, power: 7.5, range: 1.15, speed: 36 }, arpon: { name: 'Arpones de ánimas', n: 6, reload: 4.2, power: 7.5, range: 1.25, speed: 78 } } as const;
 
 export type ShotKind = 'piedra' | 'virote' | 'lanza' | 'roca' | 'fuego' | 'bala' | 'granada';
 export interface Weapon {
@@ -231,6 +236,11 @@ export const ULTS: Partial<Record<FactionId, Ult>> = {
   aragon: { name: 'Desperta ferro', desc: 'Recibes un 75 % menos de daño y recargas el doble de rápido.', dur: 8, perks: [{ lv: 3, name: 'Almogávares', desc: 'Al gritar reparas un 25 % de vida' }, { lv: 7, name: 'Hierro contra hierro', desc: 'Devuelves la mitad del daño parado' }, { lv: 12, name: '¡A la carga!', desc: 'La embestida pega el triple' }] },
   almohade: { name: 'Tromba del Estrecho', desc: 'Una tromba marina avanza hacia donde miras, arrastra barcos y los destroza.', dur: 10, perks: [{ lv: 3, name: 'Viento a favor', desc: 'Corres un 50 % más mientras sopla' }, { lv: 7, name: 'Lo que el mar devuelve', desc: 'Lo hundido suelta el doble de botín' }, { lv: 12, name: 'Dos trombas', desc: 'Nace una segunda que cruza a la primera' }] },
 };
+/** Las dos definitivas de la Esmeralda Negra. Sustituyen a la del bando mientras la llevas. */
+export const MALDICIONES: { id: 'garganta' | 'fondo'; name: string; desc: string; dur: number }[] = [
+  { id: 'garganta', name: 'La Garganta', desc: 'El mar se abre donde miras, arrastra a los barcos y se los traga.', dur: 9 },
+  { id: 'fondo', name: 'Lo que duerme debajo', desc: 'Tentáculos del fondo agarran a los barcos que te rodean y los estrujan.', dur: 8 },
+];
 /** La definitiva llega con la primera vela. */
 export const ULT_SHIP = 1;
 
@@ -364,6 +374,8 @@ export const preys = (a: EnemyKind, b: EnemyKind) => a.behave !== 'huye' && !isB
 export const PIRATE_ISLAND = { x: 4860, z: 9990, r: 210 };
 /** La isla de los maestros: la única habitada que no es tuya. */
 export const MASTERS_ISLAND = { x: -1130, z: 1190, r: 215 };
+/** Isla de la Tortuga: refugio de piratas, a mar abierto. */
+export const TORTUGA = { x: -3000, z: 2240, r: 190 };
 /** Islas de comercio: se atraca al costado y se compra el material con oro. `cell` es la isla del archipiélago en la que están y x, z su centro. */
 export interface Market { id: MatId; name: string; line: string; port: PortKind; cell: [number, number]; x: number; z: number; cost: number }
 export const MARKETS: Market[] = [
