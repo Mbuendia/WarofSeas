@@ -239,7 +239,9 @@ function parseRig(x: unknown): Record<number, Piece[]> {
   for (let i = 0; i < SHIPS.length; i++) { const L = (x as Record<number, unknown>)[i]; if (!Array.isArray(L)) continue; out[i] = (L as Partial<Piece>[]).filter(p => p && PIECES.some(k => k.id === p.k) && [p.x, p.z, p.a, p.d].every(Number.isFinite)).slice(0, 126).map(p => ({ k: p.k!, x: p.x!, z: p.z!, a: ((Math.round(p.a!) % 24) + 24) % 24, d: Math.min(2, Math.max(0, Math.round(p.d!))) })); }
   return out;
 }
-const KEY = 'mareas-de-hierro/1';
+/** Modo de pruebas (?pruebas en la dirección): se juega con otra partida y la de verdad ni se abre para escribir. */
+export const PRUEBAS = typeof location !== 'undefined' && new URLSearchParams(location.search).has('pruebas');
+const REAL = 'mareas-de-hierro/1', KEY = PRUEBAS ? 'mareas-de-hierro/pruebas' : REAL;
 /** Lee una partida guardada o una copia. Lo que falte o no tenga sentido se queda como en una partida nueva; null si no es una partida. */
 export function parseSave(text: string | null): Save | null {
   try {
@@ -265,7 +267,10 @@ export function parseSave(text: string | null): Save | null {
     };
   } catch { return null; }
 }
-export function load(): Save { try { return parseSave(localStorage.getItem(KEY)) ?? newSave(); } catch { return newSave(); } }
+function read(k: string): Save { try { return parseSave(localStorage.getItem(k)) ?? newSave(); } catch { return newSave(); } }
+export const load = () => read(KEY);
+/** La partida de verdad, para copiar sus ajustes al modo de pruebas. */
+export const loadReal = () => read(REAL);
 /** ¿Hay ya una partida en este navegador? */
 export function stored(): boolean { try { return !!localStorage.getItem(KEY); } catch { return false; } }
 export function store(s: Save) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* modo privado */ } }
