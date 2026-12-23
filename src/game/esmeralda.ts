@@ -25,7 +25,7 @@ interface Bot { m: THREE.Mesh; x: number; z: number; t: number }
 /** La Esmeralda Negra en la mar: cómo aparece, cómo te acecha y los restos que va dejando por el mundo. */
 export class Aparicion {
   phase: Phase = 'nada'; v: Vessel | null = null; root = new THREE.Group(); /** Segundos que faltan para que se rinda. */ left = 0; /** Texto y avance que se ven en la mira. */ gauge: { a: string; b: string; k: number } | null = null; /** Círculo de una astilla cercana. */ ring: { x: number; z: number; r: number } | null = null;
-  private t = 0; private torch = 0; private cry = 0; private volley = 0; private plunge = 0; private under = 0; private side = 1; private bearing = 0; private flot: Bot | null = null; private flotT = 25; private desT = 40; private haul = 0; private told = 0; private at: Pt = [0, 0]; private mistA = 0; private raft: THREE.BufferGeometry | null = null; private last = -1;
+  /** Otra escena pide que caiga la noche. */ call = false; private t = 0; private torch = 0; private cry = 0; private volley = 0; private plunge = 0; private under = 0; private side = 1; private bearing = 0; private flot: Bot | null = null; private flotT = 25; private desT = 40; private haul = 0; private told = 0; private at: Pt = [0, 0]; private mistA = 0; private raft: THREE.BufferGeometry | null = null; private last = -1;
   constructor(private g: Game) {}
   /** Está ocurriendo: el mar se vacía y no sale nadie más. */
   get on() { return this.phase === 'presagio' || this.phase === 'acecho'; }
@@ -68,7 +68,7 @@ export class Aparicion {
 
   // ---------- cada paso ----------
   step(dt: number) {
-    const g = this.g, s = g.save, p = g.player, sea = g.mode === 'mar' && p.alive, want = this.on ? 1 : 0; if (g.sky.omen !== want) { g.sky.omen = want > g.sky.omen ? Math.min(1, g.sky.omen + dt / 7) : Math.max(0, g.sky.omen - dt / (g.mode === 'mar' ? 9 : 2)); }
+    const g = this.g, s = g.save, p = g.player, sea = g.mode === 'mar' && p.alive, want = this.on || this.call ? 1 : 0; if (g.sky.omen !== want) { g.sky.omen = want > g.sky.omen ? Math.min(1, g.sky.omen + dt / (this.call ? 2.6 : 7)) : Math.max(0, g.sky.omen - dt / (g.mode === 'mar' ? 9 : 2)); }
     if (g.cursed && g.mode === 'mar') this.shroud(p, dt, g.sky.night, 0.55);
     if (this.on && !sea) this.fail(g.mode === 'muerte' ? 'muerte' : 'puerto'); this.t += dt;
     if (this.phase === 'nada') { if (sea && !g.boss && g.trip.t > 40 && g.lastCombat > 2.5 && !g.canDock && !g.canLand && Math.hypot(p.pos.x, p.pos.z) > 420 && tickOmen(s, dt, R)) this.begin(); }

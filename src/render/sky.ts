@@ -69,7 +69,7 @@ export class Sky {
   /** Sol y luna de verdad; `sd` es el que alumbra en cada momento. */ private sunV = { value: new THREE.Vector3() }; private moonV = { value: new THREE.Vector3(0, 1, 0) }; private sunK = { value: new THREE.Vector3(1, 1, 1) }; private moonK = { value: new THREE.Vector3() }; private look = { value: new THREE.Vector4(0, 0.02, 0, 1) };
   private bS = { value: new THREE.Vector3() }; private bM = { value: new THREE.Vector3() }; private bSk = { value: new THREE.Vector3() }; private bMk = { value: new THREE.Vector3() };
   /** De 0 (día) a 1 (noche cerrada). */ night = 0;
-  /** Presagio: con 1 cae la noche aunque sea mediodía y la luna llena se pone sobre ti, hacia el rumbo `omenAz`. */ omen = 0; omenAz = 0;
+  /** Presagio: con 1 cae la noche aunque sea mediodía y la luna llena se pone sobre ti, hacia el rumbo `omenAz`. */ omen = 0; omenAz = 0; /** Altura de esa luna, en radianes. */ omenEl = 0.92;
   private bakeSun = { value: new THREE.Vector3() }; private bakeCol = { value: new THREE.Color() };
   readonly STRIPS = 48;
 
@@ -126,7 +126,7 @@ export class Sky {
   /** Día y noche: cerca de un tercio del ciclo es de noche, con luna llena. Lo que alumbra pasa del sol a la luna justo cuando ninguno de los dos da luz. */
   private setSun() {
     const w = this.day * Math.PI * 2, e = lerp(lerp(-0.22 + 0.97 * (0.5 - 0.5 * Math.cos(w)), 0.035, this.dusk), -0.24, this.omen), az = 0.95 + Math.sin(w) * 0.75, dir = (v: THREE.Vector3, a: number, h: number) => v.set(Math.sin(a) * Math.cos(h), Math.sin(h), Math.cos(a) * Math.cos(h));
-    const S = dir(this.sunV.value, az, e), M = dir(this.moonV.value, az + 2.5, 0.5 + 0.22 * Math.cos(w)); if (this.omen > 0) M.lerp(dir(this.tmp, this.omenAz, 0.92), smooth(0, 1, this.omen)).normalize();
+    const S = dir(this.sunV.value, az, e), M = dir(this.moonV.value, az + 2.5, 0.5 + 0.22 * Math.cos(w)); if (this.omen > 0) M.lerp(dir(this.tmp, this.omenAz, this.omenEl), smooth(0, 1, this.omen)).normalize();
     const day = smooth(-0.17, 0.12, e), sunUp = smooth(-0.02, 0.05, e), moonUp = smooth(-0.03, -0.13, e), sol = e > -0.025; this.night = moonUp; this.sd.copy(sol ? S : M); U.uSunDir.value.copy(this.sd);
     const am = (h: number) => 1 / (Math.sin(h) + 0.15 * Math.pow(93.885 - (90 - h * 57.2958), -1.253)), a = am(sol ? Math.max(0, e) : 0.8), tr = (b: number) => Math.exp(-b * 8000 * a - 9e-6 * 1200 * 1.1 * a);
     const sy = Math.max(0, S.y), A = U.uAmb.value, g = 1 + this.omen * 0.25; A.setRGB(0.3 + 0.35 * sy, 0.4 + 0.5 * sy, 0.5 + 0.75 * sy).multiplyScalar(day * (1 - 0.5 * this.dusk)); A.r += 0.15 * (1 - day) * g; A.g += 0.22 * (1 - day) * g; A.b += 0.33 * (1 - day) * g;

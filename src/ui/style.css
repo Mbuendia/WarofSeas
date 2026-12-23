@@ -125,3 +125,5 @@ body::before{top:0}body::after{bottom:0}
 body.cine::before,body.cine::after{height:9vh}
 body.cine .capa,body.cine #tactil,body.cine #dps{opacity:0;pointer-events:none}
 body.jefe .tarea{opacity:0}
+.trato{list-style:none;margin:0 0 16px;padding:0}.trato li{display:grid;grid-template-columns:18px 1fr auto;gap:2px 11px;align-items:center;padding:10px 0;border-top:1px solid var(--linea);font-size:20px}.trato i{width:14px;height:14px;transform:rotate(45deg);border-radius:2px}.trato em{font-style:normal;color:var(--tenue)}.trato .si em{color:#6fd6a8}.trato span{grid-column:2/4;color:var(--tenue);font-size:17px;line-height:1.2}#jack .precio{width:100%}
+@media (max-height:560px){.trato li{font-size:17.5px;padding:6px 0}.trato span{font-size:15px}}
