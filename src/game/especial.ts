@@ -25,7 +25,7 @@ export class Especial {
   get dives() { return !!this.sp?.dive; }
   /** Bajo el agua: nadie te ve ni te da. */
   get under() { return this.deep > 0.55; }
-  get ready() { const o = this.own; return o ? 1 - this.reload / (o.reload * this.g.ult.reload) : 0; }
+  get ready() { const o = this.own; return o ? clamp(1 - this.reload / (o.reload * this.g.ult.reload)) : 0; }
   reset() { this.L.length = 0; this.reload = 0; this.air = 1; this.deep = 0; this.down = false; this.g.player.deep = 0; }
   /** Sube o baja. */
   dive() {
@@ -39,10 +39,10 @@ export class Especial {
     return L.sort((x, y) => x[0] - y[0]).map(x => x[1]);
   }
   /** Lanza la salva si está cargada y hay a quién. */
-  fire(): boolean {
+  fire(rate = 1): boolean {
     const g = this.g, p = g.player, k = this.sp?.own, o = this.own; if (!k || !o || this.reload > 0 || !p.alive) return false; const T = this.targets(k); if (!T.length) { if (this.under && g.input.hit.has('fire') && g.t - this.told > 3) { this.told = g.t; g.ui.toast('Pon la proa hacia el blanco', 'aviso'); } return false; }
     const dmg = ownDmg(g.save, g.st), mouths = p.d.own ?? [[0, 1, p.d.L * 0.4]], one = T[0] === g.aim.lock || k === 'torpedo'; for (let i = 0; i < o.n; i++) this.L.push({ k, p: new THREE.Vector3(), v: new THREE.Vector3(...mouths[i % mouths.length]), t: 0, wait: i * (k === 'misil' ? 0.13 : 0.28), to: one ? T[0] : T[i % Math.min(3, T.length)], dmg, yaw: k === 'torpedo' ? (i - (o.n - 1) / 2) * 0.05 : R() * 6.283 });
-    this.reload = o.reload * g.ult.reload; return true;
+    this.reload = (o.reload * g.ult.reload) / rate; return true;
   }
   step(dt: number) {
     const g = this.g, p = g.player; if (g.mode === 'mar') this.reload = Math.max(0, this.reload - dt); if (!this.dives || !p.alive || g.mode !== 'mar') this.down = false;
