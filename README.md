@@ -4,13 +4,14 @@
 
 ![Un galeón aragonés en alta mar](docs/portada.jpg)
 
-Juego incremental de guerra naval en 3D para el navegador. Empiezas en el siglo XII con una barca de dos remos y, barco a barco, llegas a mandar un acorazado que no debería existir. El final está en la isla de los piratas.
+Juego incremental de guerra naval en 3D para el navegador. Empiezas en el siglo XII con una barca de dos remos y, barco a barco, llegas a mandar un acorazado que no debería existir. En la isla de los piratas espera la Reina Negra; detrás de ella, el mar sigue.
 
 Se juega en el ordenador y en el móvil, en horizontal. Es el prototipo de un juego que se hará después en Unity.
 
 ## Qué tiene
 
 - **13 barcos**, de la barca de remos al Leviatán, generados pieza a pieza. Cada barco y cada mejora se ve construir.
+- **18 mares**, de la Bahía de Origen al Fin del Mundo. Los seis últimos se abren al hundir a la Reina Negra, y cada uno trae su bruma, sus barcos y más niveles de casco, espolón, potencia y botín.
 - **Mar con oleaje físico.** Los barcos flotan sobre las olas de verdad y los cascos se rompen por donde les das.
 - **6 bandos**, cada uno con sus ventajas y una habilidad definitiva que mejora con la maestría.
 - **Puertos propios.** Fundas hasta cuatro en las islas que descubres. Cada oficio (dique seco, polvorín, lonja, escuela de pilotos) da mejoras que no hay en casa.

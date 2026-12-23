@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { BOSS, LAST, PLAYABLE, PORTS, SHIPS, UPGRADES, WEAPONS, ZONES } from '../src/core/config';
-import { buyPort, buyShip, buyUpgrade, buyWeapon, fmt, levelCap, migrate, newSave, parseSave, portCost, prestige, shipBlock, shipCost, stats, upgradeBlock, upgradeCost, weaponBlock, weaponCost, type Save } from '../src/core/state';
+import { BOSS, LAST, PLAYABLE, PORTS, QUEEN_SEA, SHIPS, UPGRADES, WEAPONS, ZONES } from '../src/core/config';
+import { buyPort, buyShip, buyUpgrade, buyWeapon, farthest, fmt, levelCap, migrate, newSave, parseSave, portCost, prestige, shipBlock, shipCost, stats, upgradeBlock, upgradeCost, weaponBlock, weaponCost, type Save } from '../src/core/state';
 
 /** Jugador simulado: gana oro según su daño real y compra lo más barato que le ayuda. */
-export function simulate(faction: Save['faction'], ports = true) {
+export function simulate(faction: Save['faction'], ports = true, fin = false) {
   const s = newSave(); s.faction = faction;
   let t = 0; const log: { ship: number; t: number; dps: number; hp: number; z: number }[] = [{ ship: 0, t: 0, dps: 0, hp: 40, z: 0 }];
-  let longest = 0, last = 0;
-  while (t < 6 * 3600) {
+  let longest = 0, last = 0; const seas: number[] = [];
+  while (t < 8 * 3600) {
     const st = stats(s);
     const dps = st.guns * st.dmg * (1 + (st.critX - 1) * st.crit) * (1 + st.burn) / st.reload * 0.62 + st.ram / 7;
     // Elige el mar más duro donde aguanta y mata en un tiempo razonable.
     let z = 0;
-    ZONES.forEach((zo, i) => { const k = zo.kinds[0][0]; if (k.hp / dps < 26 && st.hp / Math.max(0.01, k.dmg * Math.max(1, k.guns) / 3) > 16) z = i; });
-    s.bestZone = Math.max(s.bestZone, z);
+    ZONES.forEach((zo, i) => { if (i > farthest(s)) return; const k = zo.kinds[0][0]; if (k.hp / dps < 26 && st.hp / Math.max(0.01, k.dmg * Math.max(1, k.guns) / 3) > 16) z = i; });
+    s.bestZone = Math.max(s.bestZone, z); seas[z] ??= t;
     const kind = ZONES[z].kinds[0][0];
     const uptime = 0.15 * // medido con el piloto automático en partidas completas
        Math.min(1, (kind.hp / dps + 4) / 12 + 0.35);
@@ -33,9 +33,9 @@ export function simulate(faction: Save['faction'], ports = true) {
         if (s.ship !== before) log.push({ ship: s.ship, t, dps, hp: st.hp, z });
       }
     }
-    if (s.ship === LAST && s.weapon === WEAPONS.length - 1 && BOSS.hp / dps < 110) return { t, log, longest, s };
+    if (s.ship === LAST && s.weapon === WEAPONS.length - 1 && BOSS.hp / dps < 110) { if (!fin) return { t, log, longest, s, seas }; s.queen = true; if (seas.length === ZONES.length) return { t, log, longest, s, seas }; }
   }
-  return { t, log, longest, s };
+  return { t, log, longest, s, seas };
 }
 
 describe('economía', () => {
@@ -74,6 +74,19 @@ describe('economía', () => {
       expect(r.t / 60).toBeGreaterThan(80); expect(r.t / 60).toBeLessThan(130); expect(r.longest / 60).toBeLessThan(9);
     }
   });
+  it('más allá de la calavera: cada mar nuevo pide un rato de mejoras, sin parones', () => {
+    for (const f of PLAYABLE) {
+      const r = simulate(f, true, true), T = r.seas.slice(QUEEN_SEA + 1), g = T.slice(1).map((t, i) => (t - T[i]) / 60);
+      console.log(f, 'mares nuevos', g.map(x => x.toFixed(0)).join(' '), 'min, total', (r.t / 60).toFixed(0));
+      expect(T.length, f).toBe(ZONES.length - QUEEN_SEA - 1); g.forEach((x, i) => { expect(x, `${f}: ${ZONES[QUEEN_SEA + 2 + i].name}`).toBeGreaterThan(3); expect(x, `${f}: ${ZONES[QUEEN_SEA + 2 + i].name}`).toBeLessThan(30); });
+    }
+  });
+  it('los mares de más allá se abren al hundir a la Reina Negra y dan más niveles', () => {
+    const s = newSave(); s.gold = 1e30; s.ship = LAST; s.weapon = WEAPONS.length - 1; s.bestZone = QUEEN_SEA; while (buyUpgrade(s, 'cartas')); while (buyUpgrade(s, 'casco'));
+    const casco = UPGRADES[0], cartas = UPGRADES.find(u => u.id === 'cartas')!; expect(s.up.cartas).toBe(QUEEN_SEA); expect(s.up.casco).toBe(52); expect(upgradeBlock(s, cartas)).toBe('reina'); expect(upgradeBlock(s, casco)).toBe('reina');
+    s.queen = true; expect(buyUpgrade(s, 'cartas')).toBe(true); expect(upgradeBlock(s, casco)).toBe('zona'); s.bestZone++; expect(levelCap(s, casco)).toBe(58);
+    s.bestZone = ZONES.length - 1; while (buyUpgrade(s, 'cartas')); while (buyUpgrade(s, 'casco')); expect(s.up.casco).toBe(88); expect(upgradeBlock(s, casco)).toBe('max'); expect(upgradeBlock(s, cartas)).toBe('max'); expect(parseSave(JSON.stringify(s))).toEqual(s);
+  });
   it('una partida de la primera versión conserva su barco y su arma', () => {
     const m = migrate({ v: 1, ship: 4, weapon: 5, gold: 10 }) as { v: number; ship: number; weapon: number }; expect(m.v).toBe(2); expect(SHIPS[m.ship].name).toBe('Galera'); expect(WEAPONS[m.weapon].name).toBe('Bombardas');
   });
@@ -93,6 +106,6 @@ describe('economía', () => {
   it('una copia rota o manipulada no estropea la partida', () => {
     for (const x of ['', 'hola', '{}', '[]', '{"v":9}', null]) expect(parseSave(x)).toBe(null);
     const s = parseSave('{"v":2,"faction":"marcianos","ship":99,"weapon":-4,"gold":"mucho","up":{"casco":1e9},"ports":[{"k":"casino"}],"port":3,"settings":{"quality":7}}')!;
-    expect(s.faction).toBe(null); expect(s.ship).toBe(LAST); expect(s.weapon).toBe(0); expect(s.gold).toBe(0); expect(s.up.casco).toBe(52); expect(s.ports).toEqual([]); expect(s.port).toBe(-1); expect(s.settings.quality).toBe(2);
+    expect(s.faction).toBe(null); expect(s.ship).toBe(LAST); expect(s.weapon).toBe(0); expect(s.gold).toBe(0); expect(s.up.casco).toBe(88); expect(s.ports).toEqual([]); expect(s.port).toBe(-1); expect(s.settings.quality).toBe(2);
   });
 });

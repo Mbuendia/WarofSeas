@@ -96,7 +96,7 @@ export class Sky {
         void main(){ vec3 d=normalize(vD); vec2 uv=skyUV(d);
           vec4 s=mix(textureLod(uSkyA,uv,0.),textureLod(uSkyB,uv,0.),uSkyMix);
           float m=dot(d,uSunDir); float disc=smoothstep(.99985,.99994,m)*60.+pow(max(m,0.),1800.)*3.+pow(max(m,0.),220.)*.22;
-          vec3 c=s.rgb+uSunCol*disc*s.a*s.a;
+          vec3 c=s.rgb*mix(vec3(1.),uTint,.7)+uSunCol*disc*s.a*s.a;
           c=mix(c,fogCol(d),exp(-max(d.y,0.)*26.)*.96);
           gl_FragColor=vec4(c,1.); }`,
     }));

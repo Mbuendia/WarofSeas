@@ -101,26 +101,28 @@ export type PortUpgradeId = 'cuadernas' | 'bombas' | 'carena' | 'polvora' | 'mec
 export interface Upgrade {
   id: UpgradeId; station: Station; name: string; desc: string;
   base: number; growth: number; max: number; perTier?: number;
+  /** Niveles de más que abre cada mar de los de más allá de la calavera. */
+  deep?: number;
   /** Efecto legible en el nivel n. */
   fmt: (n: number) => string;
 }
 const pct = (x: number) => `${x >= 0 ? '+' : ''}${Math.round(x * 100)} %`;
 export const UPGRADES: Upgrade[] = [
-  { id: 'casco', station: 'astillero', name: 'Forro del casco', desc: 'Tablas dobles y flejes de hierro.', base: 12, growth: 1.6, max: 52, perTier: 4, fmt: n => pct(1.13 ** n - 1) + ' vida' },
-  { id: 'espolon', station: 'astillero', name: 'Espolón', desc: 'Más hierro en la proa, más daño al embestir.', base: 9, growth: 1.6, max: 52, perTier: 4, fmt: n => pct(1.17 ** n - 1) + ' embestida' },
+  { id: 'casco', station: 'astillero', name: 'Forro del casco', desc: 'Tablas dobles y flejes de hierro.', base: 12, growth: 1.6, max: 52, perTier: 4, deep: 6, fmt: n => pct(1.13 ** n - 1) + ' vida' },
+  { id: 'espolon', station: 'astillero', name: 'Espolón', desc: 'Más hierro en la proa, más daño al embestir.', base: 9, growth: 1.6, max: 52, perTier: 4, deep: 6, fmt: n => pct(1.17 ** n - 1) + ' embestida' },
   { id: 'carpintero', station: 'astillero', name: 'Carpinteros', desc: 'Tapan vías de agua mientras navegas.', base: 30, growth: 1.75, max: 20, perTier: 2, fmt: n => `${(0.18 * n).toFixed(1).replace('.', ',')} % vida/s` },
   { id: 'piezas', station: 'arsenal', name: 'Piezas por banda', desc: 'Cada nivel monta un arma más a cada lado.', base: 90, growth: 2.35, max: 16, fmt: n => `+${n} por banda` },
-  { id: 'potencia', station: 'arsenal', name: 'Potencia', desc: 'Más daño por disparo. Más daño, más oro.', base: 16, growth: 1.6, max: 52, perTier: 4, fmt: n => pct(1.15 ** n - 1) + ' daño' },
+  { id: 'potencia', station: 'arsenal', name: 'Potencia', desc: 'Más daño por disparo. Más daño, más oro.', base: 16, growth: 1.6, max: 52, perTier: 4, deep: 6, fmt: n => pct(1.15 ** n - 1) + ' daño' },
   { id: 'cadencia', station: 'arsenal', name: 'Cadencia', desc: 'Dotaciones que recargan sin mirar.', base: 24, growth: 2.05, max: 20, perTier: 2, fmt: n => pct(1 / 0.955 ** n - 1) + ' ritmo' },
   { id: 'alcance', station: 'arsenal', name: 'Alcance', desc: 'Pega antes de que te peguen.', base: 35, growth: 2.4, max: 13, perTier: 1, fmt: n => pct(0.05 * n) + ' alcance' },
   { id: 'velas', station: 'veleria', name: 'Paño de las velas', desc: 'Lona más tupida y mejor cosida.', base: 20, growth: 2.4, max: 14, perTier: 2, fmt: n => pct(0.045 * n) + ' velocidad' },
   { id: 'timon', station: 'veleria', name: 'Timón', desc: 'Vira antes y cierra más el giro.', base: 18, growth: 2.05, max: 12, perTier: 2, fmt: n => pct(0.07 * n) + ' giro' },
   { id: 'remos', station: 'veleria', name: 'Boga de combate', desc: 'El impulso dura más y empuja más.', base: 24, growth: 2.05, max: 12, perTier: 2, fmt: n => pct(0.12 * n) + ' impulso' },
-  { id: 'botin', station: 'taberna', name: 'Reparto del botín', desc: 'Más oro por cada punto de daño.', base: 40, growth: 1.95, max: 30, perTier: 3, fmt: n => pct(0.1 * n) + ' oro' },
+  { id: 'botin', station: 'taberna', name: 'Reparto del botín', desc: 'Más oro por cada punto de daño.', base: 40, growth: 1.95, max: 30, perTier: 3, deep: 2, fmt: n => pct(0.1 * n) + ' oro' },
   { id: 'garfios', station: 'taberna', name: 'Garfios', desc: 'Recoge barriles y cofres desde más lejos.', base: 22, growth: 2.2, max: 10, perTier: 2, fmt: n => `+${n * 4} m` },
   { id: 'punteria', station: 'taberna', name: 'Puntería', desc: 'Menos dispersión y golpes críticos (x3).', base: 45, growth: 2, max: 15, perTier: 2, fmt: n => `${n * 2} % crítico` },
   { id: 'catalejo', station: 'cartografo', name: 'Catalejo', desc: 'Marca barcos escondidos en la niebla.', base: 30, growth: 2.3, max: 8, perTier: 2, fmt: n => `${220 + n * 70} m` },
-  { id: 'cartas', station: 'cartografo', name: 'Cartas náuticas', desc: 'Zarpa directamente desde mares más lejanos. Siempre hay a la venta uno más de los que conoces.', base: 40, growth: 6, max: 11, fmt: n => n === 0 ? 'solo la bahía' : `hasta ${ZONES[Math.min(n, ZONES.length - 1)].name}` },
+  { id: 'cartas', station: 'cartografo', name: 'Cartas náuticas', desc: 'Zarpa directamente desde mares más lejanos. Siempre hay a la venta uno más de los que conoces.', base: 40, growth: 6, max: 17, fmt: n => n === 0 ? 'solo la bahía' : `hasta ${ZONES[Math.min(n, ZONES.length - 1)].name}` },
   { id: 'bitacora', station: 'arsenal', name: 'Cuaderno del artillero', desc: 'Apunta el daño por segundo y te lo enseña en un gráfico mientras peleas.', base: 80, growth: 28, max: 3, fmt: n => ['sin cuaderno', 'gráfico de daño por segundo', 'separado por armas', 'con el daño que recibes'][Math.min(n, 3)] },
   { id: 'maestria', station: 'taberna', name: 'Maestría', desc: 'La definitiva pega más y se carga antes. A ciertos niveles gana ventajas.', base: 70, growth: 2.35, max: 24, perTier: 2, fmt: n => pct(0.08 * n) + ' potencia' },
   { id: 'cuadernas', station: 'dique', name: 'Cuadernas dobles', desc: 'El casco encaja mejor cada golpe.', base: 900, growth: 3.1, max: 16, fmt: n => `−${Math.round((1 - 0.97 ** n) * 100)} % daño recibido` },
@@ -166,7 +168,7 @@ export const ENEMY_DMG = 1.6;
 const E = (name: string, cls: number, weapon: number, guns: number, age: number, faction: FactionId, hp: number, dmg: number, speed: number, range: number, behave: EnemyKind['behave'], gold = 1): EnemyKind =>
   ({ name, cls, weapon, guns, age, faction, hp, dmg: dmg * ENEMY_DMG, speed, range, behave, gold: gold * GOLD_RATE });
 
-export interface Zone { name: string; from: number; sea: number; fog: number; kinds: [EnemyKind, number][]; count: number }
+export interface Zone { name: string; from: number; sea: number; fog: number; kinds: [EnemyKind, number][]; count: number; /** Nubes (0 a 1) y color de la bruma, si no son los normales. */ cover?: number; tint?: [number, number, number] }
 export const ZONES: Zone[] = [
   { name: 'Bahía de Origen', from: 0, sea: 0.42, fog: 1.0, count: 7, kinds: [
     [E('Barca vieja', 0, 0, 0, 0.95, 'mercante', 14, 1, 2.6, 0, 'huye', 1.4), 5],
@@ -213,11 +215,38 @@ export const ZONES: Zone[] = [
   { name: 'Aguas de la Reina', from: 9700, sea: 1.6, fog: 1.12, count: 7, kinds: [
     [E('Acorazado pirata', 11, 12, 20, 0.5, 'pirata', 7e9, 620000, 16.6, 190, 'andanada'), 6],
     [E('Blindado maldito', 10, 12, 22, 0.85, 'pirata', 6e9, 560000, 17, 184, 'embiste', 1.1), 2]] },
+  // Más allá de la calavera: se abren al hundir a la Reina Negra. Cada uno da oro para los niveles que abre.
+  { name: 'Mar de los Sargazos', from: 12400, sea: 0.6, fog: 1.3, cover: 0.42, tint: [0.88, 1.06, 0.76], count: 7, kinds: [
+    [E('Acorazado varado', 11, 12, 20, 0.95, 'pirata', 3.6e11, 5.4e6, 16.4, 195, 'andanada', 0.45), 5],
+    [E('Ariete de las algas', 10, 12, 20, 0.9, 'venecia', 3.2e11, 4.9e6, 18, 180, 'embiste', 0.49), 3],
+    [E('Vapor perdido', 9, 0, 0, 0.95, 'mercante', 4.1e11, 1, 14, 0, 'huye', 0.72), 2]] },
+  { name: 'Aguas de Ceniza', from: 13900, sea: 1.2, fog: 1.25, cover: 0.66, tint: [1.16, 0.82, 0.64], count: 7, kinds: [
+    [E('Acorazado de ceniza', 11, 12, 20, 0.6, 'bizancio', 8.2e11, 1.1e7, 17, 200, 'andanada', 2.5), 5],
+    [E('Ariete de brasas', 10, 12, 22, 0.7, 'bizancio', 7.4e11, 9.1e6, 18.6, 184, 'embiste', 2.7), 3],
+    [E('Carbonero de ceniza', 10, 0, 0, 0.85, 'mercante', 9.4e11, 1, 14.6, 0, 'huye', 4), 2]] },
+  { name: 'Mar de la Escarcha', from: 15500, sea: 0.95, fog: 1.1, cover: 0.34, tint: [0.92, 1.04, 1.2], count: 7, kinds: [
+    [E('Acorazado del norte', 11, 13, 18, 0.35, 'noruega', 1.9e12, 2.5e7, 17.6, 215, 'andanada', 14), 5],
+    [E('Rompehielos', 10, 12, 22, 0.45, 'noruega', 1.7e12, 1.9e7, 19.4, 186, 'embiste', 15), 4],
+    [E('Ballenero blindado', 10, 0, 0, 0.6, 'mercante', 2.2e12, 1, 15.2, 0, 'huye', 23), 2]] },
+  { name: 'Las Cien Tormentas', from: 17200, sea: 1.6, fog: 1.2, cover: 0.9, tint: [0.6, 0.68, 0.82], count: 7, kinds: [
+    [E('Crucero de la tormenta', 11, 13, 20, 0.3, 'almohade', 4.3e12, 4.7e7, 19, 220, 'andanada', 79), 5],
+    [E('Leviatán corsario', 12, 12, 20, 0.6, 'pirata', 5.3e12, 4.9e7, 17.4, 215, 'andanada', 89), 2],
+    [E('Ariete del trueno', 10, 13, 20, 0.35, 'aragon', 3.8e12, 4.2e7, 20, 190, 'embiste', 85), 2]] },
+  { name: 'Fosa sin Fondo', from: 19000, sea: 1.5, fog: 1.2, cover: 0.6, tint: [0.5, 0.84, 0.86], count: 7, kinds: [
+    [E('Leviatán hundido', 12, 13, 20, 0.95, 'pirata', 9.7e12, 9.5e7, 18, 230, 'andanada', 440), 4],
+    [E('Acorazado ciego', 11, 13, 20, 0.85, 'genova', 9.7e12, 9.5e7, 19, 236, 'andanada', 440), 4],
+    [E('Transporte sin nombre', 11, 0, 0, 0.95, 'mercante', 1.1e13, 1, 16, 0, 'huye', 710), 2]] },
+  { name: 'Fin del Mundo', from: 20900, sea: 1.35, fog: 0.85, cover: 0.3, tint: [1.12, 0.84, 1.14], count: 7, kinds: [
+    [E('Leviatán del fin', 12, 13, 24, 0.15, 'aragon', 2.2e13, 1.6e8, 19, 245, 'andanada', 2500), 5],
+    [E('Leviatán espolón', 12, 13, 20, 0.2, 'noruega', 2e13, 1.8e8, 21, 210, 'embiste', 2700), 3],
+    [E('Galeón del último rey', 7, 0, 0, 0.02, 'aragon', 2.6e13, 1, 17, 0, 'huye', 4000), 1]] },
 ];
+/** El mar que guarda la Reina Negra: hasta hundirla no se pasa de aquí. */
+export const QUEEN_SEA = 11;
 /** Peligro de cada mar: multiplica el daño de sus barcos. La bahía de casa perdona; fuera, no. */
-const DANGER = [1, 1.8, 2.6, 3.4, 4.2, 5, 5.6, 6, 6, 6, 6, 6];
+const DANGER = [1, 1.8, 2.6, 3.4, 4.2, 5, 5.6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6];
 /** Aguante de los mares intermedios: que un combate dure varias andanadas y no una. */
-const TOUGH = [1, 1, 1.2, 1.6, 1.8, 2, 2.6, 1, 1, 1, 1, 1];
+const TOUGH = [1, 1, 1.2, 1.6, 1.8, 2, 2.6, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1];
 ZONES.forEach((z, i) => z.kinds.forEach(([k]) => { k.dmg *= DANGER[i]; k.hp = Math.round(k.hp * TOUGH[i]); }));
 /** Vida de la Reina Negra según la potencia con la que llegas: el duelo dura cerca de un minuto. */
 export const bossHp = (dps: number) => Math.min(BOSS.hp * 5, Math.max(BOSS.hp, dps * 34));
@@ -236,5 +265,5 @@ export function zoneAt(x: number, z: number): number {
 /** Más allá del último mar los enemigos siguen creciendo sin límite. */
 export function depthScale(x: number, z: number): number {
   const d = Math.hypot(x, z);
-  return d < 11500 ? 1 : 1.6 ** ((d - 11500) / 600);
+  return d < 22800 ? 1 : 1.6 ** ((d - 22800) / 600);
 }

@@ -1,5 +1,5 @@
 // Estado guardable y fórmulas de economía. Sin dibujado.
-import { FACTIONS, NO_MODS, PLAYABLE, PORT_COST, SHIPS, ULTS, ULT_SHIP, UPGRADES, WEAPONS, ZONES, isPort, type FactionId, type Mods, type PortKind, type Upgrade, type UpgradeId } from './config';
+import { FACTIONS, LAST, NO_MODS, PLAYABLE, PORT_COST, QUEEN_SEA, SHIPS, ULTS, ULT_SHIP, UPGRADES, WEAPONS, ZONES, isPort, type FactionId, type Mods, type PortKind, type Upgrade, type UpgradeId } from './config';
 
 /** Puerto fundado: oficio, sitio y rumbo del muelle. */
 export interface PortSave { k: PortKind; x: number; z: number; yaw: number }
@@ -79,11 +79,16 @@ export function gunsOf(s: Save): number {
   return Math.min(c.gunsMax, c.guns0 + s.up.piezas);
 }
 
+/** Último mar al que se puede ir: los de más allá de la calavera se abren al hundir a la Reina Negra. */
+export const farthest = (s: Save) => (s.queen || s.won ? ZONES.length - 1 : QUEEN_SEA);
+/** Tope absoluto de una mejora, con todos los mares abiertos. */
+export const topLevel = (u: Upgrade) => u.max + (u.deep ?? 0) * (ZONES.length - 1 - QUEEN_SEA);
 /** Tope de nivel actual: crece con el barco, para que cada casco nuevo abra mejoras. */
 export function levelCap(s: Save, u: Upgrade): number {
   if (u.id === 'piezas') return Math.max(s.up.piezas, SHIPS[s.ship].gunsMax - SHIPS[s.ship].guns0);
-  if (u.id === 'cartas') return Math.min(u.max, s.bestZone + 1);
-  return u.perTier ? Math.min(u.max, u.perTier * (s.ship + 1)) : u.max;
+  if (u.id === 'cartas') return Math.min(farthest(s), s.bestZone + 1);
+  const n = u.perTier ? Math.min(u.max, u.perTier * (s.ship + 1)) : u.max;
+  return s.ship === LAST ? n + (u.deep ?? 0) * Math.max(0, s.bestZone - QUEEN_SEA) : n;
 }
 export function upgradeCost(s: Save, u: Upgrade): number {
   return nice(u.base * u.growth ** s.up[u.id] * modsOf(s).cost);
@@ -97,14 +102,14 @@ function nice(x: number): number {
   return Math.round(x / p) * p;
 }
 
-export type Block = 'oro' | 'tope' | 'barco' | 'zona' | 'max' | 'sinarma' | 'puerto' | null;
+export type Block = 'oro' | 'tope' | 'barco' | 'zona' | 'reina' | 'max' | 'sinarma' | 'puerto' | null;
 export function upgradeBlock(s: Save, u: Upgrade): Block {
   const lv = s.up[u.id];
-  if (lv >= u.max) return 'max';
+  if (lv >= topLevel(u)) return 'max';
   if (isPort(u.station) && !s.ports.some(p => p.k === u.station)) return 'puerto';
   if (u.id === 'maestria' && s.ship < ULT_SHIP) return 'barco';
   if (u.station === 'arsenal' && s.weapon === 0) return 'sinarma';
-  if (lv >= levelCap(s, u)) return u.id === 'cartas' ? 'zona' : 'tope';
+  if (lv >= levelCap(s, u)) return u.id !== 'cartas' && (!u.deep || s.ship < LAST) ? 'tope' : s.bestZone >= farthest(s) ? 'reina' : 'zona';
   return s.gold >= upgradeCost(s, u) ? null : 'oro';
 }
 export function buyUpgrade(s: Save, id: UpgradeId): boolean {
@@ -165,7 +170,7 @@ export function parseSave(text: string | null): Save | null {
     const seen = new Set<string>(), ports = (Array.isArray(r.ports) ? r.ports : []).filter(p => p && isPort(p.k) && !seen.has(p.k) && [p.x, p.z, p.yaw].every(Number.isFinite) && seen.add(p.k)).map(({ k, x, z, yaw }) => ({ k, x, z, yaw })), s = r.settings;
     return {
       v: 2, faction: r.faction && PLAYABLE.includes(r.faction) ? r.faction : null, gold: num(r.gold, 0), ship: int(r.ship, 0, 0, SHIPS.length - 1), weapon: int(r.weapon, 0, 0, WEAPONS.length - 1),
-      up: Object.fromEntries(UPGRADES.map(u => [u.id, int(r.up?.[u.id], 0, 0, u.max)])) as Record<UpgradeId, number>, bestZone: int(r.bestZone, 0, 0, ZONES.length - 1), legend: int(r.legend, 0, 0, 500),
+      up: Object.fromEntries(UPGRADES.map(u => [u.id, int(r.up?.[u.id], 0, 0, topLevel(u))])) as Record<UpgradeId, number>, bestZone: int(r.bestZone, 0, 0, ZONES.length - 1), legend: int(r.legend, 0, 0, 500),
       won: r.won === true, seenIntro: r.seenIntro === true, queen: r.queen === true, ports, port: int(r.port, -1, -1, ports.length - 1), seen: typeof r.seen === 'string' ? r.seen : '', rate: num(r.rate, 0),
       stats: all(b.stats, r.stats) as Save['stats'],
       settings: { quality: int(s?.quality, b.settings.quality, 0, 2), volume: num(s?.volume, b.settings.volume, 0, 1), music: num(s?.music, b.settings.music, 0, 1), sens: num(s?.sens, 1, 0.2, 2), invertY: s?.invertY === true, dps: s?.dps !== false },
