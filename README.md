@@ -18,6 +18,7 @@ Se juega en el ordenador y en el móvil, en horizontal. Es el prototipo de un ju
 - **18 mares**, de la Bahía de Origen al Fin del Mundo. Los seis últimos se abren al hundir a la Reina Negra, y cada uno trae su bruma, sus barcos y más niveles de casco, espolón, potencia y botín.
 - **Armamento a tu gusto.** En el arsenal, «Colocar las armas» enseña el barco desde arriba: cada pieza se arrastra a donde quieras y se gira hacia proa, popa o los costados. Cañones, ballestas pesadas, catapultas, fuego griego y pedreros se pueden mezclar, y una rosa marca cuánto daño hace el barco hacia cada lado.
 - **Fuego a discreción**, una mejora para que las piezas disparen solas a lo que tengan a tiro.
+- **Refuerzo de cubierta**, piezas de más que se compran en el arsenal o en el editor y valen solo para ese barco: hasta unas dos veces las de serie.
 - **Mar con oleaje físico.** Los barcos flotan sobre las olas de verdad y los cascos se rompen por donde les das.
 - **Batallas ajenas.** Los barcos de otros bandos pelean entre ellos y con los mercantes. Un aspa junto a su barra de vida lo señala, y el botín que dejan flotando es del primero que llegue.
 - **6 bandos**, cada uno con sus ventajas y una habilidad definitiva que mejora con la maestría.

@@ -37,7 +37,7 @@ export class Ult {
   get gold() { return this.is('venecia') && this.perk(0) ? 1.5 : 1; } get loot() { return this.is('almohade') && this.perk(1) ? 2 : 1; }
   gain(k: number) { if (!this.def || this.on) return; this.charge = Math.min(1, this.charge + k * this.g.st.charge); if (this.charge >= 1 && !this.told) { this.told = true; this.g.audio.play('listo'); this.g.input.rumble(0.3, 0.5, 200); } }
   dealt(n: number) { this.gain(n / (this.base * 40)); } hurt(n: number) { this.gain((n / this.g.player.hpMax) * 0.5); }
-  private allySpec(): Spec { const s = this.g.save, me = this.g.player.spec; return { ...me, rig: undefined, faction: 'venecia', cls: s.ship, age: 0.3, sails: 2, armor: Math.max(1, me.armor) }; }
+  private allySpec(): Spec { const s = this.g.save, me = this.g.player.spec; return { ...me, rig: undefined, faction: 'venecia', cls: s.ship, guns: Math.min(me.guns, SHIPS[s.ship].gunsMax), age: 0.3, sails: 2, armor: Math.max(1, me.armor) }; }
   prepare() { if (this.id === 'venecia' && this.def) void warm(this.allySpec()); }
   clear() { this.left = 0; this.glow = 0; this.allies.forEach(v => v.dispose()); this.allies = []; this.spouts.forEach(s => { s.on = false; s.m.visible = false; }); this.mark = null; }
   /** Punto del mar al que mira la cámara. */
