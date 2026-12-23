@@ -1,11 +1,12 @@
 import { FACTIONS } from '../core/config';
+import { MAXG } from '../render/mats';
 import { lerp } from '../render/shared';
 import type { Def, Hull, Slot, Spec } from './build';
 import { C, PB, TR, add, sailor, type Mat, type V3 } from './pieces';
 
 /** Torre giratoria: eje, giro de reposo (0 a proa, PI a popa) y bocas. */
 export interface Turret { x: number; y: number; z: number; rest: number }
-export interface Ctx { b: PB; d: Def; h: Hull; k: number; spec: Spec; th: number; dk: (z: number) => number; zs: number; zb: number; stacks: V3[]; turrets: Turret[]; slots: Slot[]; lamps: V3[]; wood: Mat; dark: Mat; trim: Mat }
+export interface Ctx { b: PB; d: Def; h: Hull; k: number; spec: Spec; th: number; dk: (z: number) => number; zs: number; zb: number; stacks: V3[]; turrets: Turret[]; slots: Slot[]; lamps: V3[]; wood: Mat; dark: Mat; trim: Mat; /** ¿Hay ahí un arma colocada a mano? */ taken?: (x: number, z: number) => boolean }
 export const GRIS: Mat = { c: '#8a9197', l: 9, r: 0.6, m: 0.35 }, NEGRO: Mat = { c: '#232427', l: 9, r: 0.6, m: 0.4 }, ROJO: Mat = { c: '#7d2f26', l: 9, r: 0.7, m: 0.31 }, BLANCO: Mat = { c: '#ddd8ca', l: 9, r: 0.55, m: 0.1 }, OCRE: Mat = { c: '#c79a55', l: 9, r: 0.55, m: 0.1 }, LUZ: Mat = { c: '#ffb765', l: 7, e: 0.55 };
 /** Prisma de planta libre con techo: casetas, puentes y torres. */
 export function prism(b: PB, pl: [number, number][], y0: number, y1: number, top = 1, dz = 0) {
@@ -30,7 +31,7 @@ export function portholes(c: Ctx, y: number, n: number, t0: number, t1: number) 
 export function turret(c: Ctx, z: number, y: number, barrels: number, s: number, rest: number, first: number, up: number, round = false) {
   const { b, spec } = c, ti = c.turrets.length, look = Math.max(9, 9 + (spec.weapon - 11)), L = [6.4, 7.4, 9][Math.min(2, look - 9)] * s, r = [0.24, 0.29, 0.36][Math.min(2, look - 9)] * s, y1 = y + up, W = (1.9 + barrels * 0.72) * s, hh = 1.75 * s, R = Math.min(3.1, W * 0.56), o = 0.88 + ti * 0.008; c.turrets.push({ x: 0, y: y1, z, rest });
   b.piece('barbeta', 0.69 + ti * 0.004, GRIS, () => { b.lathe([0, y - 0.4, z], [[R, 0], [R, up + 0.4], [R * 1.05, up + 0.42], [R * 1.05, up + 0.5], [0, up + 0.5]], 26); });
-  const live = Math.max(0, Math.min(barrels, spec.guns - first)), w = (i: number) => (spec.weapon > 0 && i < live ? (first + i) * 2 : 63); b.rigv = [10, 0, y1, z, ti + 16 * 63];
+  const live = Math.max(0, Math.min(barrels, spec.guns - first)), w = (i: number) => (spec.weapon > 0 && i < live ? (first + i) * 2 : MAXG - 1); b.rigv = [10, 0, y1, z, ti + 16 * (MAXG - 1)];
   const plan: [number, number][] = round ? Array.from({ length: 20 }, (_, i): [number, number] => [Math.sin((i / 20) * 6.28318) * 2.9 * s, Math.cos((i / 20) * 6.28318) * 2.9 * s]) : [[-W * 0.42, -3.6 * s], [W * 0.42, -3.6 * s], [W * 0.54, -2.2 * s], [W * 0.54, 1.2 * s], [W * 0.4, 2.7 * s], [-W * 0.4, 2.7 * s], [-W * 0.54, 1.2 * s], [-W * 0.54, -2.2 * s]];
   b.at(TR(0, 0, z), () => { b.piece('torre', o, GRIS, () => { prism(b, plan, y1 + 0.52, y1 + 0.52 + hh, round ? 1 : 0.9, round ? 0 : -0.25 * s); }); b.piece('torre', o + 0.002, c.trim, () => { b.beam([-W * 0.4, y1 + 0.56 + hh, -1.2 * s], [W * 0.4, y1 + 0.56 + hh, -1.2 * s], 0.5 * s, 0.06); b.use(GRIS); for (const k of [-1, 1]) { b.beam([k * W * 0.5, y1 + 0.52 + hh * 0.72, -2.4 * s], [k * W * 0.72, y1 + 0.52 + hh * 0.72, -2.4 * s], 0.5 * s, 0.42 * s); b.lathe([k * W * 0.26, y1 + 0.5 + hh, 0.4 * s], [[0.34 * s, 0], [0.34 * s, 0.32 * s], [0.12 * s, 0.42 * s], [0, 0.42 * s]], 12); } b.use(C.hierro); for (let i = 0; i < 4; i++) b.beam([-0.3 * s, y1 + 0.7 + i * 0.34 * s, -3.62 * s], [0.3 * s, y1 + 0.7 + i * 0.34 * s, -3.62 * s], 0.05, 0.05); }); });
   for (let i = 0; i < barrels; i++) { const x = (i - (barrels - 1) / 2) * 1.24 * s, yb = y1 + 0.52 + hh * 0.52, idx = w(i); b.rigv = [10, 0, y1, z, ti + 16 * idx]; b.at(TR(x, yb, z + 2.0 * s, 0, 1, Math.PI / 2 - 0.06), () => b.piece('arma' + spec.weapon + '.t.' + (first + i), o + 0.004 + i * 0.001, GRIS, () => { b.use({ c: '#4b4f54', l: 3 }); b.lathe([0, 0, 0], [[r * 2.1, 0], [r * 1.9, 0.5 * s], [r * 1.25, 0.95 * s]], 12); b.use(GRIS); b.lathe([0, 0, 0], [[r * 1.25, 0.5 * s], [r * 1.2, L * 0.34], [r * 0.98, L * 0.38], [r * 0.9, L * 0.72], [r * 0.7, L * 0.95], [r * 0.82, L * 0.965], [r * 0.82, L], [r * 0.45, L], [r * 0.42, L * 0.9], [0, L * 0.9]], 14); }));

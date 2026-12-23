@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { BOSS, LAST, LORDS, MATS, PLAYABLE, PORTS, QUEEN_SEA, SHIPS, UPGRADES, WEAPONS, ZONES, isBoss } from '../src/core/config';
-import { buyPort, buyRecipe, buyShip, buyUpgrade, buyWeapon, farthest, dpsOf, fmt, hullOf, levelCap, migrate, newSave, parseSave, pickHull, portCost, prestige, recipeBlock, shipBlock, shipCost, stats, upgradeBlock, upgradeCost, weaponBlock, weaponCost, type Save } from '../src/core/state';
+import { buyExtra, buyPort, buyRecipe, buyShip, buyUpgrade, buyWeapon, extraBlock, extraCost, farthest, dpsOf, fmt, hullOf, levelCap, migrate, newSave, parseSave, pickHull, portCost, prestige, recipeBlock, shipBlock, shipCost, stats, upgradeBlock, upgradeCost, weaponBlock, weaponCost, type Save } from '../src/core/state';
 
 /** Jugador simulado: gana oro según su daño real y compra lo más barato que le ayuda. */
-export function simulate(faction: Save['faction'], ports = true, fin = false) {
+export function simulate(faction: Save['faction'], ports = true, fin = false, extra = false) {
   const s = newSave(); s.faction = faction;
   let t = 0; const log: { ship: number; t: number; dps: number; hp: number; z: number }[] = [{ ship: 0, t: 0, dps: 0, hp: 40, z: 0 }];
   let longest = 0, last = 0; const seas: number[] = [];
@@ -25,6 +25,7 @@ export function simulate(faction: Save['faction'], ports = true, fin = false) {
         if (!weaponBlock(s) || weaponBlock(s) === 'oro') opts.push([weaponCost(s, s.weapon + 1) * 0.5, () => buyWeapon(s)]);
         if (s.ship < LAST) opts.push([shipCost(s, s.ship + 1) * 0.35, () => buyShip(s)]);
         if (ports && s.ports.length < PORTS.length) { const k = PORTS.find(p => !s.ports.some(q => q.k === p.id))!.id; opts.push([portCost(s) * 0.5, () => buyPort(s, { k, x: 0, z: 0, yaw: 0 })]); }
+        if (extra && (!extraBlock(s) || extraBlock(s) === 'oro')) opts.push([extraCost(s), () => buyExtra(s)]);
         for (const u of UPGRADES) { const b = upgradeBlock(s, u); if (!b || b === 'oro') opts.push([upgradeCost(s, u), () => buyUpgrade(s, u.id)]); }
         opts.sort((a, b) => a[0] - b[0]);
         const before = s.ship;
@@ -73,6 +74,9 @@ describe('economía', () => {
       g.forEach((x, i) => { if (i) { expect(x, `${f}: ${SHIPS[i + 1].name}`).toBeLessThan(g[i - 1] * 1.45 + 1); expect(x, `${f}: ${SHIPS[i + 1].name}`).toBeGreaterThan(g[i - 1] * 0.75 - 0.5); } });
       expect(r.t / 60).toBeGreaterThan(80); expect(r.t / 60).toBeLessThan(130); expect(r.longest / 60).toBeLessThan(9);
     }
+  });
+  it('el refuerzo de cubierta es un capricho, no un atajo: quien lo compra no llega mucho antes', () => {
+    for (const f of PLAYABLE) { const a = simulate(f).t, b = simulate(f, true, false, true).t; expect(b / a, f).toBeGreaterThan(0.9); expect(b / a, f).toBeLessThan(1.3); }
   });
   it('más allá de la calavera: cada mar nuevo pide un rato de mejoras, sin parones', () => {
     for (const f of PLAYABLE) {

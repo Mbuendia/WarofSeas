@@ -4,7 +4,7 @@ import { FOG_U, GLSL_COMMON, GLSL_FOG, U, bake } from './shared';
 
 /** Capas de la textura de materiales. */
 export const M = { madera: 0, hierro: 1, cuerda: 2, lona: 3, piedra: 4, yeso: 5, teja: 6, piel: 7, paja: 8, acero: 9 } as const;
-export const MAXH = 28, MAXG = 64;
+export const MAXH = 28, MAXG = 128;
 
 export function initMaterials(r: THREE.WebGLRenderer) {
   const S = 512, N = 10, data = new Uint8Array(S * S * 4 * N);
@@ -51,11 +51,13 @@ mat3 tbnOf(vec3 N,vec3 p,vec2 uv){ vec3 a=dFdx(p),b=dFdy(p); vec2 c=dFdx(uv),d=d
 
 const SHIP_V = /* glsl */`
 attribute vec3 aCol; attribute vec4 aMat; attribute vec3 aPiv; attribute vec4 aInf; attribute vec4 aRig;
-uniform float uBuild,uTime,uRowT,uSteer; uniform vec3 uFrom; uniform vec2 uRowA; uniform vec2 uGun[${MAXG}]; uniform float uTur[4]; uniform float uRot; uniform vec4 uDip; uniform mat4 uMast[4];
+uniform float uBuild,uTime,uRowT,uSteer; uniform vec3 uFrom; uniform vec2 uRowA; uniform vec4 uGun[${MAXG / 2}]; uniform float uTur[4]; uniform float uRot; uniform vec4 uDip; uniform mat4 uMast[4];
 varying vec3 vCol; varying vec4 vMt; varying vec3 vLoc; varying vec2 vTu; varying float vSeed; varying float vSolid; varying vec3 vWP;
 mat3 rx(float a){ float c=cos(a),s=sin(a); return mat3(1,0,0,0,c,s,0,-s,c); }
 mat3 ry(float a){ float c=cos(a),s=sin(a); return mat3(c,0,-s,0,1,0,s,0,c); }
 mat3 rz(float a){ float c=cos(a),s=sin(a); return mat3(c,s,0,-s,c,0,0,0,1); }
+// Dos piezas por vector: retroceso y giro de cada una.
+vec2 gunAt(int q){ vec4 g=uGun[q/2]; return q%2==0?g.xy:g.zw; }
 // Remo: ciclo ataque - pasada - salida - recuperación, con la pala girada al volver.
 mat3 oarM(float sd,out float th){ float am=sd>0.?uRowA.x:uRowA.y; th=uRowT+(am<0.?3.14159:0.); am=abs(am); float w=th-.32*sin(th); vec2 q=sd>0.?uDip.xy:uDip.zw; float sw=cos(w)*.62*am, dp=mix(mix(q.y,q.x,.35),mix(q.y,q.x,smoothstep(-.4,.35,sin(w))),am);
   float fe=mix(.25,smoothstep(-.42,-.02,sin(w))*1.42,am); mat3 A=ry(-sw*1.)*rz(-dp); mat3 S=mat3(sd,0,0,0,1,0,0,0,1); return S*A*rx(fe); }
@@ -66,14 +68,14 @@ void shipAnim(inout vec3 P,inout vec3 N){
   else if(rig==3){ mat3 m=rx((-cos(w0)*.42-.08)*am); vec3 hip=vec3(aPiv.x*0.+aRig.x,aRig.y-.5,aRig.z); vec3 sh=hip+m*vec3(0.,.5,0.); float th; mat3 om=oarM(sign(aPiv.x),th); vec3 hd=aPiv+om*vec3(-abs(P.z),0.,0.); 
     float t=aRig.w; vec3 el=mix(sh,hd,.5)+vec3(sign(sh.x-aPiv.x*.0)*.05,-.2+.0*t,0.12); vec3 c=mix(mix(sh,el,t),mix(el,hd,t),t); vec3 d=normalize(mix(el-sh,hd-el,t)); vec3 X=normalize(cross(vec3(0,1,0.01),d)),Y=cross(d,X); vec2 o=P.xy; P=c+X*o.x+Y*o.y; N=normalize(X*N.x+Y*N.y+d*N.z*.2); }
   // Pieza de cubierta: retrocede por donde mira (x, z) y gira sobre su base (aPiv).
-  else if(rig==4){ int q=int(aRig.w+.5); P-=vec3(aRig.x,0.,aRig.z)*aRig.y*uGun[q].x; mat3 m=ry(uGun[q].y); P=aPiv+m*(P-aPiv); N=m*N; }
+  else if(rig==4){ vec2 g=gunAt(int(aRig.w+.5)); P-=vec3(aRig.x,0.,aRig.z)*aRig.y*g.x; mat3 m=ry(g.y); P=aPiv+m*(P-aPiv); N=m*N; }
   else if(rig==5){ float k=aRig.w; float a=uTime*7.-k*5.; P+=vec3(cos(a*.6)*.12,sin(a)*.10,sin(a*.8)*.05)*k; N=normalize(N+vec3(0.,0.,cos(a)*.5)); }
   else if(rig==6){ float q=fract(uTime*.95+aRig.w); float a=q<.62?-1.9*smoothstep(0.,.62,q):-1.9*(1.-smoothstep(.62,.72,q)); mat3 m=rx(a); P=aRig.xyz+m*(P-aRig.xyz); N=m*N; }
   else if(rig==7){ float a=sin(uTime*1.3+aRig.w*40.)*.035; mat3 m=rz(a)*rx(a*.7); P=aRig.xyz+m*(P-aRig.xyz); N=m*N; }
   else if(rig==8){ mat3 m=ry(uSteer*.55); P=aRig.xyz+m*(P-aRig.xyz); N=m*N; }
-  // Brazo de catapulta: w lleva el número de pieza y, por encima de 64, su rumbo en pasos de 15 grados.
-  else if(rig==9){ int q=int(aRig.w+.5); float y=float(q/64)*.2617994; q=q%64; mat3 m=ry(y+uGun[q].y)*rx(1.5*uGun[q].x)*ry(-y); P=aRig.xyz+m*(P-aRig.xyz); N=m*N; }
-  else if(rig==10){ int q=int(aRig.w+.5); P.z-=uGun[q/16].x*1.5; mat3 m=ry(uTur[q%16]); P=aRig.xyz+m*(P-aRig.xyz); N=m*N; }
+  // Brazo de catapulta: w lleva el número de pieza y, por encima de ${MAXG}, su rumbo en pasos de 15 grados.
+  else if(rig==9){ int q=int(aRig.w+.5); float y=float(q/${MAXG})*.2617994; vec2 g=gunAt(q%${MAXG}); mat3 m=ry(y+g.y)*rx(1.5*g.x)*ry(-y); P=aRig.xyz+m*(P-aRig.xyz); N=m*N; }
+  else if(rig==10){ int q=int(aRig.w+.5); P.z-=gunAt(q/16).x*1.5; mat3 m=ry(uTur[q%16]); P=aRig.xyz+m*(P-aRig.xyz); N=m*N; }
   else if(rig==11){ mat3 m=rx(uRot); P=aRig.xyz+m*(P-aRig.xyz); N=m*N; }
   else if(rig==12){ mat3 m=rz(uRot*2.3*aRig.w); P=aRig.xyz+m*(P-aRig.xyz); N=m*N; }
   vLoc=P; int mi=int(aInf.w+.5); if(mi>0){ mat4 mm=uMast[mi-1]; P=(mm*vec4(P,1.)).xyz; N=mat3(mm)*N; }
