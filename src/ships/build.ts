@@ -11,6 +11,10 @@ export interface Def {
   k: number;
   L: number; B: number; D: number; F: number; bs: number; ss: number; pb: number; tr: number; full: number; rb: number; rs: number; tum: number; strakes: number; clinker: boolean; plank: number; bul: number; deck: boolean;
   masts: { z: number; h: number; r: number; lat?: boolean; rake?: number; sails: [number, number, number, number][] }[]; oars: number; decks: number;
+  /** Color de la madera o de la chapa, si no es el de su familia. */
+  tone?: string; /** Sin castillos altos. */ low?: boolean;
+  /** Alto (sobre la cubierta) y media eslora de lo que sobresale del casco y se puede tocar. */
+  top?: [number, number];
 }
 // sails: [y de la verga, ancho arriba, ancho abajo, alto]
 const DEFS: Def[] = [
@@ -27,6 +31,15 @@ const DEFS: Def[] = [
   { k: 9, L: 84, B: 15.5, D: 5.8, F: 6.6, bs: 2.2, ss: 2.6, pb: 2.6, tr: 0, full: 0.4, rb: -2.2, rs: 3, tum: 0.06, strakes: 24, clinker: false, plank: 5.6, bul: 1.2, deck: true, masts: [{ z: 26, h: 42, r: 0.52, sails: [[23, 17, 18, 12], [34.5, 12.5, 16, 10.5]] }, { z: 1, h: 46, r: 0.6, sails: [[25, 19, 20, 13], [38, 14, 18, 12]] }, { z: -26, h: 34, r: 0.38, lat: true, sails: [[21, 15, 0, 9.5]] }], oars: 0, decks: 3 },
   { k: 10, L: 96, B: 17.4, D: 6, F: 6.4, bs: 2.4, ss: 1.0, pb: 2.5, tr: 0, full: 0.3, rb: -1.6, rs: 4, tum: 0, strakes: 20, clinker: false, plank: 6.5, bul: 0.12, deck: true, masts: [{ z: 5.4, h: 38, r: 0.62, sails: [] }, { z: -11.4, h: 33, r: 0.55, sails: [] }], oars: 0, decks: 2 },
   { k: 11, L: 112, B: 20, D: 6.8, F: 7.2, bs: 4.2, ss: 0.8, pb: 2.35, tr: 0, full: 0.26, rb: 8, rs: 5, tum: 0, strakes: 22, clinker: false, plank: 7, bul: 0.12, deck: true, masts: [{ z: 7.2, h: 43, r: 0.72, sails: [] }, { z: -13.2, h: 36, r: 0.6, sails: [] }], oars: 0, decks: 2 },
+  // --- barcos de receta, en el mismo orden que en SHIPS
+  { k: 4, L: 38, B: 6.9, D: 1.6, F: 1.9, bs: 1.5, ss: 2.3, pb: 2.5, tr: 0.25, full: 0.5, rb: 3.6, rs: 2.6, tum: 0, strakes: 12, clinker: false, plank: 3.6, bul: 0.55, deck: true, tone: '#8a5230', masts: [{ z: 11, h: 17, r: 0.25, lat: true, rake: 0.14, sails: [[13, 19, 0, 11]] }, { z: 0, h: 19, r: 0.28, lat: true, rake: 0.05, sails: [[14.5, 22, 0, 12.5]] }, { z: -10.5, h: 14, r: 0.2, lat: true, rake: 0.02, sails: [[10.5, 14, 0, 8.5]] }], oars: 15, decks: 1 },
+  { k: 2, L: 31, B: 5.4, D: 1.0, F: 1.35, bs: 2.6, ss: 2.2, pb: 2.0, tr: 0, full: 0.7, rb: 3.4, rs: 3.0, tum: 0, strakes: 13, clinker: true, plank: 3.2, bul: 0.55, deck: true, tone: '#a8692c', masts: [{ z: 0.8, h: 16, r: 0.22, sails: [[14, 13, 13.8, 10.4]] }], oars: 12, decks: 1 },
+  { k: 4, L: 50, B: 9.4, D: 2.2, F: 2.7, bs: 1.4, ss: 2.8, pb: 2.8, tr: 0.35, full: 0.5, rb: 2.6, rs: 2.4, tum: 0, strakes: 15, clinker: false, plank: 4, bul: 0.6, deck: true, tone: '#4a2a1c', masts: [{ z: 15, h: 19, r: 0.32, lat: true, rake: 0.1, sails: [[14.5, 20, 0, 11.5]] }, { z: 1, h: 23, r: 0.38, lat: true, rake: 0.04, sails: [[17.5, 25, 0, 14]] }, { z: -13, h: 18, r: 0.28, lat: true, rake: 0.02, sails: [[13.5, 17, 0, 10]] }], oars: 15, decks: 1 },
+  { k: 5, L: 40, B: 9.2, D: 3.2, F: 3.3, bs: 2.2, ss: 2.4, pb: 2.6, tr: 0.55, full: 0.48, rb: 4.6, rs: 1.6, tum: 0.06, strakes: 16, clinker: false, plank: 3.6, bul: 1.1, deck: true, low: true, tone: '#3b2620', masts: [{ z: 9.5, h: 31, r: 0.38, sails: [[15, 15.5, 16.5, 10], [23.5, 12, 15, 8], [29.6, 8.4, 11.5, 5.4]] }, { z: -6.5, h: 34, r: 0.42, sails: [[16, 16.5, 17.5, 10.6], [25.4, 13, 16, 9], [32.4, 9, 12.4, 6]] }], oars: 0, decks: 2 },
+  { k: 7, L: 66, B: 16, D: 5.4, F: 7.6, bs: 3.4, ss: 7.6, pb: 3.1, tr: 0.62, full: 0.44, rb: 6.6, rs: 2.2, tum: 0.24, strakes: 25, clinker: false, plank: 4.6, bul: 1.2, deck: true, tone: '#33453f', masts: [{ z: 20, h: 42, r: 0.54, sails: [[23, 18, 19, 12.4], [34.5, 13.4, 17, 10.6]] }, { z: 2.5, h: 50, r: 0.66, sails: [[26, 22, 23, 15], [39.5, 16.4, 21, 12.6], [48, 10.6, 15.4, 7.8]] }, { z: -14, h: 40, r: 0.46, lat: true, sails: [[22, 18, 0, 11]] }], oars: 0, decks: 4 },
+  { k: 12, L: 56, B: 13.4, D: 3.2, F: 0.95, bs: 0.35, ss: 0.2, pb: 2.6, tr: 0, full: 0.3, rb: 1.2, rs: 1.2, tum: 0, strakes: 10, clinker: false, plank: 5.5, bul: 0.1, deck: true, tone: '#4a4f52', top: [4.4, 15], masts: [{ z: -5.5, h: 11, r: 0.2, sails: [] }], oars: 0, decks: 1 },
+  { k: 13, L: 104, B: 14.6, D: 5.4, F: 5.8, bs: 4.2, ss: 0.4, pb: 2.2, tr: 0.55, full: 0.36, rb: 9, rs: 1.5, tum: 0, strakes: 18, clinker: false, plank: 6.5, bul: 0.12, deck: true, tone: '#9aa3a8', top: [15, 24], masts: [{ z: 9, h: 33, r: 0.5, sails: [] }, { z: -17, h: 27, r: 0.42, sails: [] }], oars: 0, decks: 2 },
+  { k: 14, L: 62, B: 7.6, D: 4.2, F: 1.5, bs: 0.5, ss: 0.1, pb: 2.7, tr: 0, full: 0.9, rb: 2.4, rs: 0.6, tum: 0.42, strakes: 14, clinker: false, plank: 5, bul: 0.05, deck: true, tone: '#3c474c', top: [6.6, 6], masts: [], oars: 0, decks: 1 },
 ];
 export const dims = (cls: number) => DEFS[cls];
 
@@ -67,7 +80,7 @@ export interface Built {
 
 export function build(spec: Spec): Built {
   const d = DEFS[spec.cls], h = new Hull(d), b = new PB(), sb = new SailBuf(), F = FACTIONS[spec.faction], cls = d.k, ix = Math.floor(cls), kn = cls === 2.5, steel = cls >= 10, big = cls >= 5, sides = [1, -1];
-  const wood: Mat = { c: ['#9a6d42', '#a2703f', '#7d5533', '#8a603a', '#7a5836', '#6e4a2c', '#6a4529', '#4a3324', '#2b2521', '#242120', '#8a9197', '#8a9197'][ix], ...(steel ? { l: GRIS.l, r: GRIS.r, m: GRIS.m } : {}) }, dark: Mat = steel ? NEGRO : C.robleOsc, paint: Mat = steel ? GRIS : { c: F.paint }, trim: Mat = cls >= 6 && spec.age < 0.6 ? C.oro : { c: F.accent }, th = [0.028, 0.035, 0.04, 0.07, 0.06, 0.1, 0.13, 0.16, 0.15, 0.17, 0.14, 0.16][ix];
+  const wood: Mat = { c: d.tone ?? ['#9a6d42', '#a2703f', '#7d5533', '#8a603a', '#7a5836', '#6e4a2c', '#6a4529', '#4a3324', '#2b2521', '#242120', '#8a9197', '#8a9197', '#4a4f52', '#9aa3a8', '#3c474c'][ix], ...(steel ? { l: GRIS.l, r: GRIS.r, m: GRIS.m } : {}) }, dark: Mat = steel ? NEGRO : C.robleOsc, paint: Mat = steel ? GRIS : { c: F.paint }, trim: Mat = cls >= 6 && spec.age < 0.6 ? C.oro : { c: F.accent }, th = [0.028, 0.035, 0.04, 0.07, 0.06, 0.1, 0.13, 0.16, 0.15, 0.17, 0.14, 0.16, 0.13, 0.13, 0.1][ix];
   const mir = (s: number, p: V3): V3 => [p[0] * s, p[1], p[2]], curve = (n: number, f: (t: number) => V3) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
   const slots: Slot[] = [], stacks: V3[] = [], turrets: Turret[] = [], locks: V3[] = [], lamps: V3[] = [], mastsOut: Built['masts'] = [];
   // --- quilla, roda y codaste
@@ -127,7 +140,8 @@ export function build(spec: Spec): Built {
   let poop = 0; const zs = h.p(0, 1)[2], zb = h.p(1, 1)[2];
   if (cls === 3) { poop = castle(zs + 0.35, zs + 5.6, 1.75, 'castillo popa', 0.625, false, -0.12); castle(zb - 5.8, zb - 2.6, 1.6, 'castillo proa', 0.64, false, -0.25); }
   if (cls === 8 || cls === 9) { poop = castle(zs + 0.5, zs + 12, 1.0, 'castillo popa', 0.625, true); castle(zb - 14, zb - 6.5, 0.9, 'castillo proa', 0.65, true); }
-  if (cls >= 5 && cls < 8) {
+  if (d.low) poop = castle(zs + 0.5, zs + 9, 0.9, 'castillo popa', 0.625, true);
+  else if (cls >= 5 && cls < 8) {
     const a = cls === 5 ? 9 : cls === 6 ? 13 : 17; poop = castle(zs + 0.5, zs + a, cls === 5 ? 1.5 : 1.1, 'castillo popa', 0.625, true); poop = castle(zs + 0.5, zs + a * 0.55, cls === 5 ? 3.3 : 2.9, 'toldilla', 0.638, true); if (cls === 7) poop = castle(zs + 0.5, zs + a * 0.3, 4.7, 'toldilla alta', 0.644, true); castle(zb - (cls === 5 ? 10 : 12), zb - (cls === 5 ? 4.4 : 6), cls === 5 ? 1.8 : 1.0, 'castillo proa', 0.65, true);
   }
   if (cls >= 5 && cls <= 8) { // galería de popa con ventanas encendidas
@@ -139,7 +153,7 @@ export function build(spec: Spec): Built {
   }
   // --- timón
   b.rigv = [8, 0, 0, zs, 0];
-  if (cls >= 9) screws(b, d, zs, [1, 2, 4][cls - 9]);
+  if (cls >= 9) screws(b, d, zs, [1, 2, 4, 1, 2, 1][cls - 9]);
   else if (d.tr > 0) { const p = h.p(0, 0.05), q = h.p(0, 0.92); b.rigv = [8, 0, 0, p[2] - 0.05, 0]; b.piece('timon', 0.7, dark, () => { const w = 0.35 + cls * 0.17; b.beam([0, -d.D * 0.95, p[2] - w * 0.5], [0, Math.min(q[1], d.F * 0.6), q[2] - w * 0.36], th * 2, w, [0, 0, 1]); b.use(C.hierro); for (const y of [-d.D * 0.55, -d.D * 0.05]) b.box([0, y, p[2] - w * 0.45], [th * 2.6, 0.07, w * 1.02]); if (cls < 2) { b.use(C.roble); b.beam([0, h.sheer(0) + 0.03, q[2] - 0.1], [0, h.sheer(0) + 0.1, q[2] + 0.75 + cls * 0.4], 0.045, 0.05); } }); }
   else { const z = zs + 2.6, x = h.p(h.tz(z), 1)[0]; b.rigv = [8, -x - 0.12, 0, z, 0]; b.piece('timon', 0.7, C.roble, () => { b.beam([-x - 0.14, h.sheer(h.tz(z)) + 0.35, z + 0.1], [-x - 0.14, -d.D * 1.15, z - 0.35], 0.1, 0.12, [0, 0, 1]); b.beam([-x - 0.14, 0.1, z - 0.18], [-x - 0.14, -d.D * 1.2, z - 0.42], 0.06, 0.48, [0, 0, 1]); }); }
   b.rigv = [0, 0, 0, 0, 0];
@@ -180,14 +194,14 @@ export function build(spec: Spec): Built {
   // --- remos y remeros
   const oarLen = kn ? 6.7 : ([2.75, 3.6, 5.0, 0, 8.2][ix] ?? 0), inb = kn ? 1.55 : ([0.72, 1.0, 1.15, 0, 1.9][ix] ?? 0);
   if (d.oars) for (let i = 0; i < d.oars; i++) for (const s of sides) {
-    const z = cls === 0 ? -0.62 : cls === 1 ? -1.6 : cls === 2 ? lerp(-5.6, 5.4, i / 7) : kn ? [-6.1, -4.7, 4.3, 5.7][i] : lerp(-12.4, 11.6, i / 14), t = h.tz(z), y = cls === 0 ? h.sheer(t) + 0.05 : cls === 4 ? d.F + 0.34 : h.sheer(t) + 0.03, x = cls === 4 ? d.B / 2 + 0.42 : h.p(t, 1)[0], L: V3 = [x * s, y, z]; locks.push(L);
+    const z = cls === 0 ? -0.62 : cls === 1 ? -1.6 : cls === 2 ? lerp(-5.6, 5.4, i / (d.oars - 1)) * (d.L / 20) : kn ? [-6.1, -4.7, 4.3, 5.7][i] : lerp(-12.4, 11.6, i / 14) * Math.min(1.12, d.L / 42), t = h.tz(z), y = cls === 0 ? h.sheer(t) + 0.05 : cls === 4 ? d.F + 0.34 : h.sheer(t) + 0.03, x = cls === 4 ? d.B / 2 + 0.42 : h.p(t, 1)[0], L: V3 = [x * s, y, z]; locks.push(L);
     b.rigv = [1, L[0], L[1], L[2], s]; b.piece('remo', 0.935 + (i / d.oars) * 0.02, C.pino, () => { const out = oarLen - inb, bl = oarLen * 0.24, r = 0.022 + oarLen * 0.0035; b.tube([[-inb, 0, 0], [-inb * 0.8, 0, 0], [0, 0, 0], [out - bl, 0, 0]], t2 => r * (t2 < 0.1 ? 0.75 : 1.1 - t2 * 0.25), 8); b.use(C.cuero); b.tube([[-0.12, 0, 0], [0.12, 0, 0]], r * 1.35, 8); b.use(cls === 0 ? C.pino : trim); const bw = 0.055 + oarLen * 0.012; b.grid(6, 2, (u, v) => [out - bl + u * bl, Math.cos((v - 0.5) * 2) * 0.014, (v - 0.5) * 2 * bw * Math.min(1, 0.35 + u * 1.6)], (u, v) => [u * bl * 0.5, v * 0.1], () => [0, 1, 0]); b.grid(6, 2, (u, v) => [out - bl + u * bl, -Math.cos((v - 0.5) * 2) * 0.014, (v - 0.5) * 2 * bw * Math.min(1, 0.35 + u * 1.6)], (u, v) => [u * bl * 0.5, v * 0.1], () => [0, -1, 0]); }); b.rigv = [0, 0, 0, 0, 0];
     b.piece('tolete', 0.7, C.robleOsc, () => { for (const k of [-0.07, 0.07]) b.beam([L[0], y - 0.12, z + k], [L[0], y + 0.1, z + k], 0.028, 0.028); });
     if (!spec.crewless && cls !== 0 && (cls !== 4 || i % 1 === 0)) { const hx = x - inb * 0.66; b.piece('banco', 0.68, C.pino, () => b.beam([s * (hx - 0.3), dk(z) + 0.36, z + 0.72], [s * (hx + 0.32), dk(z) + 0.36, z + 0.72], 0.26, 0.05)); sailor(b, 'remero', 0.965 + i * 0.001, [s * hx, dk(z) - 0.02, z + 0.72], Math.PI, 'rema', { lock: [L], grip: [inb * 0.8], seed: i * 2 + (s > 0 ? 0 : 1) }); }
   }
   if (cls === 0 && !spec.crewless) sailor(b, 'remero', 0.97, [0, -0.2, 0.05], Math.PI, 'rema', { lock: locks, grip: [0.6, 0.6], seed: spec.age > 0.4 ? 3 + Math.round(spec.age * 9) : 1, tunic: spec.age > 0.4 ? undefined : F.accent });
   // --- escudos en la borda
-  if (cls === 2 || cls === 4) for (let i = 0; i < (cls === 2 ? 9 : 0); i++) for (const s of sides) { const z = lerp(-6.2, 6.0, i / 8), t = h.tz(z), p = h.p(t, 0.97, th * 2 + 0.05); b.piece('escudo', 0.94 + i * 0.002, i % 2 ? { c: F.sail } : { c: F.accent }, () => b.at(TR(p[0] * s, p[1] + 0.02, p[2], 0, 1, 0, -s * Math.PI / 2 + s * 0.12), () => { b.lathe([0, 0, 0], [[0, 0.07], [0.2, 0.06], [0.42, 0.02], [0.43, 0], [0.0, -0.01]], 16); b.use(C.hierro); b.lathe([0, 0.05, 0], [[0, 0.09], [0.07, 0.07], [0.1, 0]], 10); b.lathe([0, 0, 0], [[0.405, 0.03], [0.44, 0.02], [0.44, -0.01]], 16); })); }
+  if (cls === 2 || cls === 4) for (let i = 0; i < (cls === 2 ? 9 : 0); i++) for (const s of sides) { const z = lerp(-6.2, 6.0, i / 8) * (d.L / 20), t = h.tz(z), p = h.p(t, 0.97, th * 2 + 0.05); b.piece('escudo', 0.94 + i * 0.002, i % 2 ? { c: F.sail } : { c: F.accent }, () => b.at(TR(p[0] * s, p[1] + 0.02, p[2], 0, 1, 0, -s * Math.PI / 2 + s * 0.12), () => { b.lathe([0, 0, 0], [[0, 0.07], [0.2, 0.06], [0.42, 0.02], [0.43, 0], [0.0, -0.01]], 16); b.use(C.hierro); b.lathe([0, 0.05, 0], [[0, 0.09], [0.07, 0.07], [0.1, 0]], 10); b.lathe([0, 0, 0], [[0.405, 0.03], [0.44, 0.02], [0.44, -0.01]], 16); })); }
   // --- armas: una pieza por hueco, a cada banda
   const nG = Math.min(spec.guns, MAXG / 2 - 1);
   if (cls >= 8) modern({ b, d, h, k: cls, spec, th, dk, zs, zb, stacks, turrets, slots, lamps, wood, dark, trim });

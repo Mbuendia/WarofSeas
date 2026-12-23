@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BOSS, LAST, PLAYABLE, PORTS, QUEEN_SEA, SHIPS, UPGRADES, WEAPONS, ZONES } from '../src/core/config';
-import { buyPort, buyShip, buyUpgrade, buyWeapon, farthest, fmt, levelCap, migrate, newSave, parseSave, portCost, prestige, shipBlock, shipCost, stats, upgradeBlock, upgradeCost, weaponBlock, weaponCost, type Save } from '../src/core/state';
+import { BOSS, LAST, LORDS, MATS, PLAYABLE, PORTS, QUEEN_SEA, SHIPS, UPGRADES, WEAPONS, ZONES, isBoss } from '../src/core/config';
+import { buyPort, buyRecipe, buyShip, buyUpgrade, buyWeapon, farthest, dpsOf, fmt, hullOf, levelCap, migrate, newSave, parseSave, pickHull, portCost, prestige, recipeBlock, shipBlock, shipCost, stats, upgradeBlock, upgradeCost, weaponBlock, weaponCost, type Save } from '../src/core/state';
 
 /** Jugador simulado: gana oro según su daño real y compra lo más barato que le ayuda. */
 export function simulate(faction: Save['faction'], ports = true, fin = false) {
@@ -23,7 +23,7 @@ export function simulate(faction: Save['faction'], ports = true, fin = false) {
       for (let g = 0; g < 60; g++) {
         const opts: [number, () => boolean][] = [];
         if (!weaponBlock(s) || weaponBlock(s) === 'oro') opts.push([weaponCost(s, s.weapon + 1) * 0.5, () => buyWeapon(s)]);
-        if (s.ship < SHIPS.length - 1) opts.push([shipCost(s, s.ship + 1) * 0.35, () => buyShip(s)]);
+        if (s.ship < LAST) opts.push([shipCost(s, s.ship + 1) * 0.35, () => buyShip(s)]);
         if (ports && s.ports.length < PORTS.length) { const k = PORTS.find(p => !s.ports.some(q => q.k === p.id))!.id; opts.push([portCost(s) * 0.5, () => buyPort(s, { k, x: 0, z: 0, yaw: 0 })]); }
         for (const u of UPGRADES) { const b = upgradeBlock(s, u); if (!b || b === 'oro') opts.push([upgradeCost(s, u), () => buyUpgrade(s, u.id)]); }
         opts.sort((a, b) => a[0] - b[0]);
@@ -51,7 +51,7 @@ describe('economía', () => {
     expect(weaponBlock(s)).toBe('barco');
     buyShip(s); expect(levelCap(s, casco)).toBeGreaterThan(cap0);
     while (!shipBlock(s)) buyShip(s);
-    expect(s.ship).toBe(SHIPS.length - 1); expect(shipBlock(s)).toBe('max');
+    expect(s.ship).toBe(LAST); expect(shipBlock(s)).toBe('max');
     while (!weaponBlock(s)) buyWeapon(s);
     expect(s.weapon).toBe(WEAPONS.length - 1);
   });
@@ -107,5 +107,21 @@ describe('economía', () => {
     for (const x of ['', 'hola', '{}', '[]', '{"v":9}', null]) expect(parseSave(x)).toBe(null);
     const s = parseSave('{"v":2,"faction":"marcianos","ship":99,"weapon":-4,"gold":"mucho","up":{"casco":1e9},"ports":[{"k":"casino"}],"port":3,"settings":{"quality":7}}')!;
     expect(s.faction).toBe(null); expect(s.ship).toBe(LAST); expect(s.weapon).toBe(0); expect(s.gold).toBe(0); expect(s.up.casco).toBe(88); expect(s.ports).toEqual([]); expect(s.port).toBe(-1); expect(s.settings.quality).toBe(2);
+  });
+  it('un barco de receta pide receta, casco, materiales y oro, y crece con el de línea', () => {
+    const s = newSave(), i = SHIPS.findIndex(x => x.id === 'galeaza'), x = SHIPS[i].special!; s.gold = 1e9; s.weapon = 4;
+    expect(recipeBlock(s, i)).toBe('receta'); s.recipes.push(i); expect(recipeBlock(s, i)).toBe('barco'); s.ship = x.need; expect(recipeBlock(s, i)).toBe('material');
+    for (const m of MATS) s.mats[m.id] = 5; expect(buyRecipe(s, i)).toBe(true); expect(s.mats.fuego).toBe(2); expect(hullOf(s)).toBe(i); expect(recipeBlock(s, i)).toBe('tengo');
+    const a = stats(s), l = stats({ ...s, hull: -1 }); expect(dpsOf(a) / dpsOf(l)).toBeCloseTo(x.dmg); expect(a.hp / l.hp).toBeCloseTo(x.hp);
+    s.ship = LAST; const b = stats(s); expect(b.hp).toBeGreaterThan(a.hp * 10); expect(pickHull(s, 0)).toBe(true); expect(hullOf(s)).toBe(LAST); expect(pickHull(s, LAST + 1)).toBe(false);
+    s.hull = i; expect(parseSave(JSON.stringify(s))).toEqual(s); const n = prestige(s); expect(n.recipes).toEqual([i]); expect(n.fleet).toEqual([]); expect(hullOf(n)).toBe(0);
+  });
+  it('una partida anterior a las recetas entra limpia, con las esquirlas de la Reina si ya estaba hundida', () => {
+    const { hull, fleet, recipes, mats, lords, notes, ...old } = newSave(); void [hull, fleet, recipes, mats, lords, notes]; const s = parseSave(JSON.stringify({ ...old, queen: true }))!;
+    expect(s.mats.corona).toBe(2); expect(s.hull).toBe(-1); expect(s.fleet).toEqual([]); expect(parseSave(JSON.stringify({ ...s, fleet: [15, 99, 3], hull: 15 }))!.hull).toBe(-1);
+  });
+  it('cada material sale de un señor del mar o de la Reina, y llega antes de hacer falta', () => {
+    for (const x of SHIPS.slice(LAST + 1)) for (const id of Object.keys(x.special!.mats)) expect(id === 'corona' || LORDS.some(l => l.id === id)).toBe(true);
+    expect(new Set(SHIPS.map(x => x.id)).size).toBe(SHIPS.length); for (const l of LORDS) expect(isBoss(l.kind)).toBe(true);
   });
 });
