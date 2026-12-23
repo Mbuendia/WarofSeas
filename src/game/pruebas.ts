@@ -1,6 +1,6 @@
 import { LORDS, MARKETS, MASTERS_ISLAND, PIRATE_ISLAND, PLAYABLE, PORTS, TORTUGA, ZONES } from '../core/config';
 import { ORO, completa, mejora, mejoras, ponTrato, trato, type Mejoras, type Trato } from '../core/pruebas';
-import type { PortSave } from '../core/state';
+import { stored, type PortSave } from '../core/state';
 import { findSite } from '../world/outpost';
 import type { Cell } from '../world/terrain';
 import type { Game } from './game';
@@ -19,13 +19,12 @@ export class Pruebas {
   get filas(): [string, string, string][] {
     const s = this.g.save; return [['inv', 'Invencible', this.invencible ? 'Sí' : 'No'], ['niv', 'Mejoras', { maximo: 'Al máximo', mitad: 'A la mitad', cero: 'Ninguna' }[mejoras(s)]], ['ban', 'Bandera', s.faction ?? ''], ['esm', 'Esmeralda Negra', { tuya: 'Ya es tuya', lista: 'Lista para la entrega', restos: 'Buscando sus restos', nada: 'Sin descubrir' }[trato(s)]], ['hor', 'Hora', this.hora < 0 ? 'La que toque' : HORA[this.hora][0]]];
   }
-  /** Funda los cuatro oficios en las islas libres más cercanas a casa, uno por isla. */
-  puertos() {
-    const g = this.g, L: Cell[] = []; for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) { const c = g.arch.cell(i, j); if (c && Math.hypot(c.x, c.z) > 800 && !MARKETS.some(m => Math.hypot(m.x - c.x, m.z - c.z) < 5)) L.push(c); }
+  /** Partida de pruebas recién hecha: le faltan los puertos. */ private nueva = !stored();
+  /** Antes de levantar los puertos de una partida nueva, funda los cuatro oficios en las islas libres más cercanas a casa, uno por isla. */
+  funda() {
+    if (!this.nueva) return; this.nueva = false; const g = this.g, L: Cell[] = []; for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) { const c = g.arch.cell(i, j); if (c && Math.hypot(c.x, c.z) > 800 && !MARKETS.some(m => Math.hypot(m.x - c.x, m.z - c.z) < 5)) L.push(c); }
     L.sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)); const P: PortSave[] = []; for (const c of L) { if (P.length >= PORTS.length) break; if (P.some(p => Math.hypot(p.x - c.x, p.z - c.z) < 700)) continue; P.push({ k: PORTS[P.length].id, ...findSite(g.arch, c, 0, 0) }); } g.save.ports = P; g.save.port = -1;
   }
-  /** Al arrancar, antes de levantar los puertos: solo si la partida de pruebas es nueva. */
-  arranca(nueva: boolean) { if (nueva) this.puertos(); }
   /** Cambia un ajuste. */
   ajusta(k: string) {
     const s = this.g.save; if (k === 'inv') this.invencible = !this.invencible; else if (k === 'hor') { this.hora = this.hora >= HORA.length - 1 ? -1 : this.hora + 1; if (this.hora >= 0) this.g.sky.day = HORA[this.hora][1]; }
@@ -35,7 +34,7 @@ export class Pruebas {
   /** Al cerrar la hoja: si hace falta, vuelve a montar el barco y te deja en puerto. */
   cierra() { if (!this.sucio) return; this.sucio = false; this.cola.push(() => this.g.fade(() => { this.g.persist(); this.g.adopt(this.g.save); this.g.enterPort(); })); }
   /** Todo desbloqueado otra vez, como el primer día de pruebas. */
-  todo() { const g = this.g; this.sucio = false; this.invencible = false; this.cola.push(() => g.fade(() => { g.save = completa(g.save); this.puertos(); g.adopt(g.save); g.enterPort(); })); }
+  todo() { const g = this.g; this.sucio = false; this.invencible = false; this.cola.push(() => g.fade(() => { this.nueva = true; g.adopt(completa(g.save)); g.enterPort(); })); }
   /** Definitivas cargadas ya; en puerto se quedan listas para cuando zarpes. */
   carga() { this.g.ult.charge = 1; this.g.mal.charge = [1, 1]; }
 

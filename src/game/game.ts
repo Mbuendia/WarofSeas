@@ -71,7 +71,7 @@ export class Game {
   /** Carga por pasos para que la pantalla de inicio respire. */
   *boot(): Generator<string> {
     yield 'Levantando el puerto'; this.harbor = buildHarbor(); this.scene.add(this.harbor.root);
-    yield 'Sembrando islas'; this.arch = new Archipelago([{ x: 0, z: -60, r: 520 }, { x: PIRATE_ISLAND.x, z: PIRATE_ISLAND.z, r: 560 }, { x: MASTERS_ISLAND.x, z: MASTERS_ISLAND.z, r: 330 }, { x: TORTUGA.x, z: TORTUGA.z, r: 400 }]); this.scene.add(this.arch.root); for (let i = 0; i < 40; i++) this.arch.update(0, 0); this.pruebas?.arranca(!stored()); this.ports.load(); this.mercado.load(); if (this.ports.at) this.goArch(); this.see(0, -40, 520); for (const o of this.ports.list) this.see(o.p.x, o.p.z, 420);
+    yield 'Sembrando islas'; this.arch = new Archipelago([{ x: 0, z: -60, r: 520 }, { x: PIRATE_ISLAND.x, z: PIRATE_ISLAND.z, r: 560 }, { x: MASTERS_ISLAND.x, z: MASTERS_ISLAND.z, r: 330 }, { x: TORTUGA.x, z: TORTUGA.z, r: 400 }]); this.scene.add(this.arch.root); for (let i = 0; i < 40; i++) this.arch.update(0, 0); this.ports.load(); this.mercado.load(); if (this.ports.at) this.goArch(); this.see(0, -40, 520); for (const o of this.ports.list) this.see(o.p.x, o.p.z, 420);
     yield 'Tallando la calavera'; this.pirate = buildPirate(); this.scene.add(this.pirate.root);
     yield 'Avisando a los maestros'; this.villa.build(); this.tor.build();
     yield 'Aparejando los barcos'; this.fx = new Fx(); this.debris = new Debris(this.fx, this.water); this.shots = new Shots(this.fx); this.gulls = new Gulls(); this.scene.add(this.fx.mesh, this.debris.root, this.shots.root, this.gulls.mesh, ...this.ult.spouts.map(s => s.m), this.mal.pool, this.mal.root, this.esp.root, this.esme.root);
