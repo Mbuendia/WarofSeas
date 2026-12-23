@@ -20,6 +20,7 @@ import { Meter, type Src } from './meter';
 import { Ports } from './ports';
 import { Ult } from './ult';
 import { Vessel, collide, type Env } from './vessel';
+import { panelShift } from '../render/view';
 
 const R = Math.random, v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), q0 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), SLOPE = Math.atan(0.092);
 export type Mode = 'titulo' | 'puerto' | 'obra' | 'mar' | 'muerte' | 'victoria' | 'galeria';
@@ -264,7 +265,7 @@ export class Game {
     if (this.spy) { const e = this.spy, a = e.body.yaw + 1.1, b = e.halves[0]?.body.pos ?? e.pos, k = e.L * 0.95 + 8; P0.set(b.x + Math.sin(a) * k, 3 + e.L * 0.22, b.z + Math.cos(a) * k); T0.set(b.x, e.d.F * 0.6, b.z); fov = 50; }
     { const u = p.view.u.uFade, on = this.mode === 'mar' && this.save.weapon > 0 && !this.spy && (I.down.has('aim') || !!this.aim.lock); const hid = !on && this.mode === 'mar' && !this.spy && p.spec.cls >= 2 && this.enemies.some(e => { const x = e.pos.x - p.pos.x, z = e.pos.z - p.pos.z; return e.alive && x * x + z * z < 240 * 240 && Math.abs(wrapPi(Math.atan2(x, z) - this.yaw)) < 0.3; }); u.value = damp(u.value, on ? 0.78 : hid ? 0.6 : 0, 4, dt); }
     I.wheel = 0; if (this.camBlend < 1) { this.camBlend = Math.min(1, this.camBlend + dt / (this.mode === 'obra' && this.obra?.phase === 'desguace' ? 0.8 : 1.5)); const k = smooth(0, 1, this.camBlend); P0.lerpVectors(this.camFrom, v0.copy(P0), k); T0.lerpVectors(this.camFromT, v0.copy(T0), k); this.camP.copy(P0); this.camT.copy(T0); } else if (this.mode === 'mar') { this.camP.copy(P0); this.camT.copy(T0); } else { const k0 = this.mode === 'galeria' ? 9 : 2.6; if (this.camP.distanceToSquared(P0) > 14400) { this.camP.copy(P0); this.camT.copy(T0); } const k = 1 - Math.exp(-k0 * dt); this.camP.lerp(P0, k); this.camT.lerp(T0, k); }
-    this.fov = damp(this.fov, fov, 6, dt); this.shakeA *= Math.exp(-3.4 * dt); const c = this.cam, s = this.shakeA * 0.35, t = this.t; c.position.copy(this.camP).add(v0.set(Math.sin(t * 61) * s, Math.sin(t * 73 + 1) * s, Math.sin(t * 53 + 2) * s)); c.up.copy(UP); c.lookAt(this.camT); c.rotateZ(Math.sin(t * 47) * s * 0.05); this.shiftX = damp(this.shiftX, shift, 5, dt); if (this.shiftX > 0.002) c.setViewOffset(1000, 1000, this.shiftX * 500, 0, 1000, 1000); else c.clearViewOffset(); c.fov = this.fov; c.updateProjectionMatrix(); c.updateMatrixWorld();
+    this.fov = damp(this.fov, fov, 6, dt); this.shakeA *= Math.exp(-3.4 * dt); const c = this.cam, s = this.shakeA * 0.35, t = this.t; c.position.copy(this.camP).add(v0.set(Math.sin(t * 61) * s, Math.sin(t * 73 + 1) * s, Math.sin(t * 53 + 2) * s)); c.up.copy(UP); c.lookAt(this.camT); c.rotateZ(Math.sin(t * 47) * s * 0.05); this.shiftX = damp(this.shiftX, shift, 5, dt); panelShift(c, this.W, this.H, this.shiftX); c.fov = this.fov; c.updateProjectionMatrix(); c.updateMatrixWorld();
   }
   /** Cámara de pruebas pegada a otro barco. */
   spy: Vessel | null = null; private shiftX = 0; private zoomK = 1;
