@@ -40,6 +40,7 @@ export class Audio2 {
       case 'trueno': this.burst(t, 0.12, 7000, 1800, 'highpass', 0.5, 0.9, o); for (let i = 0; i < 5; i++) this.burst(t + 0.05 + i * 0.16 * Math.random() + i * 0.09, 1.6, 420 * r, 40, 'lowpass', 0.6, 1.2 - i * 0.15, o, 0.5); break;
       case 'llamarada': this.burst(t, 1.3, 260 * r, 1500, 'bandpass', 0.6, 1, o); this.burst(t + 0.1, 1.6, 900, 120, 'lowpass', 0.6, 0.8, o, 0.6); break;
       case 'viento': this.burst(t, 2.4, 240 * r, 900, 'bandpass', 2.4, 0.9, o, 0.8); this.burst(t + 0.2, 2.6, 1500, 300, 'bandpass', 3, 0.3, o); break;
+      case 'misil': this.burst(t, 1.5, 420 * r, 3200, 'bandpass', 0.8, 0.8, o, 0.4); this.burst(t, 0.5, 900 * r, 90, 'lowpass', 0.7, 0.9, o); break;
       case 'cohete': this.burst(t, 0.9, 700, 2800, 'bandpass', 3, 0.22, o); break;
     }
   }

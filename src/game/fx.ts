@@ -97,7 +97,7 @@ export class Debris {
 
 // ---------- proyectiles ----------
 export type Shot = ShotKind;
-export interface Bullet { p: THREE.Vector3; v: THREE.Vector3; t: number; kind: Shot; dmg: number; mine: boolean; from: unknown; crit: boolean; size: number; hitSail: boolean; src?: Src }
+export interface Bullet { p: THREE.Vector3; v: THREE.Vector3; t: number; kind: Shot; dmg: number; mine: boolean; from: unknown; crit: boolean; size: number; hitSail: boolean; src?: Src; /** Si atraviesa al Holandés sin tocarlo; se sortea una vez. */ pass?: boolean }
 export const GRAV = 9.81;
 /** Ángulo de tiro para llegar a un punto con velocidad v. */
 export function ballistic(from: THREE.Vector3, to: THREE.Vector3, v: number, out: THREE.Vector3): boolean { const dx = to.x - from.x, dz = to.z - from.z, d = Math.max(0.5, Math.hypot(dx, dz)), dy = to.y - from.y, v2 = v * v, q = v2 * v2 - GRAV * (GRAV * d * d + 2 * dy * v2), ok = q > 0, tan = ok ? (v2 - Math.sqrt(q)) / (GRAV * d) : 1, c = 1 / Math.sqrt(1 + tan * tan); out.set((dx / d) * c * v, tan * c * v, (dz / d) * c * v); return ok; }

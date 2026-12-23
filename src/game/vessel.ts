@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { WEAPONS, type EnemyKind } from '../core/config';
+import { SHIPS, WEAPONS, caste, type EnemyKind } from '../core/config';
 import { clamp, damp, lerp } from '../render/shared';
 import { waterH, type Water } from '../render/water';
 import { Body } from '../ships/body';
@@ -10,13 +10,15 @@ import type { Debris, Fx, Shot } from './fx';
 
 const R = Math.random, v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), n1 = new THREE.Vector3();
 export interface Env { fx: Fx; debris: Debris; water: Water; sound: (k: string, p: THREE.Vector3, vol?: number, rate?: number) => void; shake: (p: THREE.Vector3, a: number) => void; /** Dónde está la cámara. */ eye: THREE.Vector3 }
+/** Resplandor del Holandés Errante. */
+export const ANIMAS: [number, number, number, number] = [0.16, 1.1, 0.66, 0.3];
 interface Half { view: ShipView; body: Body }
 /** Un barco en juego: cuerpo flotante, casco dañable, armas y hundimiento. */
 export class Vessel {
-  view: ShipView; body: Body; hp: number; hpMax: number; reloadT = [0, 0]; queue: { t: number; slot: Slot; aim: THREE.Vector3 }[] = []; burn = 0; burnDps = 0; burnAcc = 0; burnMine = false; sinkT = -1; halves: Half[] = []; dead = false; lastHit = -99; ramT = 0; sinceHit = 99; row = 0; furl = 0; steer = 0; boost = 1; splitZ = 0; fireAt: THREE.Vector3[] = [];
+  view: ShipView; body: Body; hp: number; hpMax: number; reloadT = [0, 0]; queue: { t: number; slot: Slot; aim: THREE.Vector3 }[] = []; burn = 0; burnDps = 0; burnAcc = 0; burnMine = false; sinkT = -1; halves: Half[] = []; dead = false; lastHit = -99; ramT = 0; sinceHit = 99; row = 0; furl = 0; steer = 0; boost = 1; splitZ = 0; fireAt: THREE.Vector3[] = []; /** Metros que va por debajo de su línea de flotación, a propósito. */ deep = 0;
   // IA
   ai = { mode: 'ronda' as 'ronda' | 'combate' | 'huida', wander: R() * 6.28, t: 0, stun: 0, side: R() < 0.5 ? 1 : -1, seen: R(), /** Barco de la IA con el que pelea o del que huye; null = va contigo. */ foe: null as Vessel | null }; scale: number; smoke = 0;
-  constructor(public spec: Spec, scene: THREE.Object3D, hp: number, public kind: EnemyKind | null) { this.view = new ShipView(spec); this.scale = kind?.scale ?? 1; this.view.scale = this.scale; this.body = new Body(this.view.b.hull); this.hp = this.hpMax = hp; scene.add(this.view.root); }
+  constructor(public spec: Spec, scene: THREE.Object3D, hp: number, public kind: EnemyKind | null) { this.view = new ShipView(spec); this.scale = kind?.scale ?? 1; this.view.scale = this.scale; this.body = new Body(this.view.b.hull); this.hp = this.hpMax = hp; if (SHIPS[spec.cls].id === 'holandes') this.view.u.uGlow.value.set(...ANIMAS); scene.add(this.view.root); }
   get d() { return this.view.b.hull.d; } get L() { return this.d.L * this.scale; } get B() { return this.d.B * this.scale; } get alive() { return this.sinkT < 0 && !this.dead; }
   get pos() { return this.body.pos; }
   local(p: THREE.Vector3, o = v1) { return this.body.toLocal(o.copy(p)).divideScalar(this.scale); }
@@ -38,7 +40,7 @@ export class Vessel {
   }
   hitMast(i: number, frac: number, env: Env, dir: number) { const m = this.view.masts[i]; if (!m || m.broken) return; m.hp -= frac; const b = this.view.b.masts[i], w = this.world(v3.set(0, b.y + (b.h - b.y) * 0.4, b.z)); env.debris.planks(w, n1.set(dir, 0.3, 0), 4, 0.5, 4, this.d.k >= 10); if (m.hp <= 0 && this.view.breakMast(i, dir)) { env.sound('palo', w, 1, 1.1 - this.d.B * 0.02); env.debris.planks(this.world(v3.set(0, b.y + 1.2, b.z)), n1.set(dir, 0.4, 0), 9, 0.8, 5, this.d.k >= 10); } }
   sink(env: Env) {
-    if (this.sinkT >= 0) return; this.hp = 0; this.sinkT = 0; const cls = this.spec.cls, d = this.d, steel = d.k >= 9; for (let i = 0; i < d.masts.length; i++) if (R() < 0.75) this.view.breakMast(i, R() < 0.5 ? 1 : -1); this.queue.length = 0;
+    if (this.sinkT >= 0) return; this.hp = 0; this.sinkT = 0; const cls = caste(this.spec.cls), d = this.d, steel = d.k >= 9; for (let i = 0; i < d.masts.length; i++) if (R() < 0.75) this.view.breakMast(i, R() < 0.5 ? 1 : -1); this.queue.length = 0;
     const c = this.pos.clone(); env.sound('hundir', c, 1, 1.3 - d.B * 0.03); env.shake(c, 0.4 + d.B * 0.05); const n = Math.round(10 + d.L * 0.7); for (let i = 0; i < n; i++) { const z = (R() - 0.5) * d.L * 0.8, s = R() < 0.5 ? 1 : -1; env.debris.planks(this.world(v3.set(s * d.B * 0.4, 0.4 + R() * d.F, z)), n1.set(s, 0.4, 0).applyQuaternion(this.body.q), 1, clamp(0.5 + d.B * 0.13, 0.5, 2.6), 3 + d.B * 0.3, steel && R() < 0.75); } for (let i = 0; i < 2 + cls * 2; i++) env.debris.add('viga', this.world(v3.set(0, 1, (R() - 0.5) * d.L * 0.6)), v2.set((R() - 0.5) * 6, 5, (R() - 0.5) * 6), new THREE.Vector3(1 + cls * 0.3, 1 + cls * 0.3, 1.5 + cls * 0.8), 26);
     if (WEAPONS[this.spec.weapon].look >= 5 && d.k >= 4) { for (let k = 0; k < (d.k >= 9 ? 9 : 5); k++) { const p = this.world(v3.set((R() - 0.5) * d.B * 0.6, 1 + R() * 3, (R() - 0.5) * d.L * 0.5)); env.fx.muzzle(p, n1.set(R() - 0.5, 1, R() - 0.5).normalize(), 2.4); for (let i = 0; i < 10; i++) env.fx.add(3, p, (R() - 0.5) * 9, 3 + R() * 8, (R() - 0.5) * 9, 0.5 + R() * 0.7, 2, 5, 1, 1, 1, 1); } env.sound('explosion', c, 1, d.k >= 9 ? 0.6 : 0.8); if (d.k >= 9) { env.fx.blast(this.world(v3.set(0, 2, 0)), n1.set(0, 1, 0), 4); env.shake(c, 1.1); } }
     if (cls >= 2) { // el casco se parte en dos y cada mitad flota y se hunde por su cuenta
@@ -48,7 +50,7 @@ export class Vessel {
   /** Avanza física, fuego, disparos pendientes y hundimiento. */
   update(dt: number, env: Env, onFire: (s: Slot, aim: THREE.Vector3) => void) {
     this.sinceHit += dt; this.ramT -= dt; for (const i of [0, 1]) this.reloadT[i] = Math.max(0, this.reloadT[i] - dt);
-    if (this.sinkT >= 0) { this.sinkT += dt; const rate = this.spec.cls < 2 ? 0.22 : 0.13 - Math.min(9, this.spec.cls) * 0.004; const bodies: Half[] = this.halves.length ? this.halves : [{ view: this.view, body: this.body }]; let depth = 1e9;
+    if (this.sinkT >= 0) { this.sinkT += dt; const rate = this.spec.cls < 2 ? 0.22 : 0.13 - Math.min(9, caste(this.spec.cls)) * 0.004; const bodies: Half[] = this.halves.length ? this.halves : [{ view: this.view, body: this.body }]; let depth = 1e9;
       for (const h of bodies) { for (const p of h.body.pts) p.flood = Math.min(1, p.flood + dt * rate * (0.55 + 1.1 * Math.exp(-Math.abs(p.z - this.splitZ) / (this.d.L * 0.22)))); h.body.step(dt); h.view.update(dt, { row: 0, turn: 0, furl: h.view.furl, steer: 0, gust: 0.4 }); h.view.sync(h.body); const wy = waterH(h.body.pos.x, h.body.pos.z, 0); depth = Math.min(depth, wy - h.body.pos.y); if (h.body.pos.y > wy - this.d.F * 1.5 && R() < 0.7) { const q = this.world(v3.set((R() - 0.5) * this.d.B, 0, 0)).setY(wy); void q; v3.set((R() - 0.5) * this.B, 0, (R() - 0.5) * this.L * 0.4).applyQuaternion(h.body.q).add(h.body.pos); env.water.stamp(v3.x, v3.z, 0.5 + this.B * 0.16 * R(), 0.02 * (R() - 0.3), 0.16); if (R() < 0.35) env.fx.add(1, v3.clone().setY(wy + 0.2), 0, 1 + R(), 0, 1, 0.4, 1.4 + this.B * 0.1, 0.9, 0.95, 1, 0.4); } }
       if (depth > this.d.D + this.d.F * 2.2 + 6 || this.sinkT > 32) this.dispose(); return; }
     if (this.burn > 0) { this.burn -= dt; }
@@ -60,11 +62,13 @@ export class Vessel {
       if (this.d.k >= 9 && Math.abs(this.view.drive) > 0.9) { const q = this.world(v3.set((R() - 0.5) * this.d.B * 0.6, 0, -this.d.L * (0.49 + R() * 0.12))); env.water.stamp(q.x, q.z, this.B * 0.16, 0.01 * (R() - 0.5), 0.1, this.body.yaw, 3); } }
     // la boga empuja a golpes: el barco da tirones de verdad
     const rowing = this.view.b.locks.length > 0, pulse = rowing && this.spec.cls < 2 && this.view.masts.length === 0 ? 0.55 + 0.9 * Math.max(0, Math.sin(this.view.rowPhase - 0.32 * Math.sin(this.view.rowPhase))) : 1; const keep = this.body.thrust; this.body.thrust = keep * pulse; this.body.steer = this.steer; this.body.heel = this.view.masts.length ? this.furl * 0.05 * this.view.sailPower : 0; this.body.step(dt); this.body.thrust = keep;
-    this.view.update(dt, { row: rowing ? this.row : 0, turn: rowing ? this.steer * (this.spec.cls === 0 ? 1 : 0.3) : 0, furl: this.furl, steer: this.steer, gust: 0.25 + this.furl * 0.25, onMast: (_i, tip) => { const w = this.body.toWorld(tip.clone().multiplyScalar(this.scale)); env.fx.splash(env.water, w.x, w.z, 1.8); env.sound('chapuzon', w, 0.9, 0.8); } }); this.view.sync(this.body); wake(env.water, this.body, this.view, dt);
+    this.view.update(dt, { row: rowing ? this.row : 0, turn: rowing ? this.steer * (this.spec.cls === 0 ? 1 : 0.3) : 0, furl: this.furl, steer: this.steer, gust: 0.25 + this.furl * 0.25, onMast: (_i, tip) => { const w = this.body.toWorld(tip.clone().multiplyScalar(this.scale)); env.fx.splash(env.water, w.x, w.z, 1.8); env.sound('chapuzon', w, 0.9, 0.8); } }); this.view.sync(this.body); if (this.deep > 0) { const r = this.view.root; r.position.y -= this.deep; r.updateMatrixWorld(); } this.view.lid.visible = this.deep < 0.05; if (this.deep > 2.5) { this.periscope(env, dt); return; } wake(env.water, this.body, this.view, dt);
     rowWater(this, env, dt); bowWater(this, env, dt);
     // salpicadura de proa con mala mar
     if (this.body.slam > 0.55 && R() < 0.5) { const q = this.world(v3.set(0, 0, this.d.L * 0.45)); for (let i = 0; i < 9; i++) env.fx.add(i % 2 ? 1 : 2, q.clone().setY(waterH(q.x, q.z, 0) + 0.4), (R() - 0.5) * 7, 3 + R() * 4, (R() - 0.5) * 7, 1.1, 0.4, 1.5 + this.B * 0.12, 0.92, 0.96, 1, 0.5); }
   }
+  /** Sumergido solo queda la estela del periscopio. */
+  private periscope(env: Env, dt: number) { if (Math.abs(this.body.speed) < 0.6) return; const q = this.world(v3.set(0, 0, this.d.L * 0.02)), y = waterH(q.x, q.z, 0); env.water.stamp(q.x, q.z, 0.8, 0.02, 0.28, this.body.yaw, 1.6); if (R() < dt * 26) env.fx.add(1, q.setY(y + 0.15), (R() - 0.5) * 1.2, 0.5 + R(), (R() - 0.5) * 1.2, 0.7, 0.25, 1, 0.93, 0.97, 1, 0.5); }
   fireSide(side: number, aim: (s: Slot, i: number, n: number) => THREE.Vector3, reload: number) { const k = side > 0 ? 0 : 1; if (this.reloadT[k] > 0) return false; const S = this.view.b.slots.filter(s => s.side === side); if (!S.length) return false; const n = S.length; S.sort((a, b) => b.p[2] - a.p[2]).forEach((s, i) => this.queue.push({ t: (i / Math.max(1, n)) * Math.min(0.9, n * 0.055) + R() * 0.05, slot: s, aim: aim(s, i, n) })); this.reloadT[k] = reload; return true; }
   dispose() { this.dead = true; this.view.dispose(); this.halves.forEach(h => h.view.dispose()); }
 }
