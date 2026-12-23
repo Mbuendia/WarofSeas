@@ -99,6 +99,8 @@ export function rockPile(b: PB, x: number, y: number, z: number, n: number, s: n
 export function staticMesh(b: PB, far: boolean) { const u = shipUniforms(0.45); u.uWet.value = 99; const m = new THREE.Mesh(b.geometry(), pieceMaterial(u, far)); m.customDepthMaterial = pieceDepth(u); m.castShadow = m.receiveShadow = true; m.geometry.computeBoundingSphere(); return m; }
 
 // ---------- archipiélago infinito ----------
+/** Centro de la isla que toca en una celda. */
+export const cellSpot = (a: number, b: number) => ({ x: (a + (hsh(a, b) - 0.5) * 0.6) * CELL, z: (b + (hsh(b + 9, a) - 0.5) * 0.6) * CELL });
 /** Isla de una celda: sale de una fórmula, así que se puede preguntar por ella sin haberla dibujado. */
 export interface Cell { x: number; z: number; r: number; k: number; s: number; sy: number; yaw: number }
 export interface Isle extends Cell { group: THREE.Group }
@@ -120,7 +122,7 @@ export class Archipelago {
   /** Isla que toca en la celda (a, b), o nada. */
   cell(a: number, b: number): Cell | null {
     const key = a + ',' + b, m = this.memo.get(key); if (m !== undefined) return m; let c: Cell | null = null;
-    if (hsh(a * 7 + 3, b * 13 + 5) <= 0.62) { const x = (a + (hsh(a, b) - 0.5) * 0.6) * CELL, z = (b + (hsh(b + 9, a) - 0.5) * 0.6) * CELL, k = Math.floor(hsh(a + 77, b) * this.tpl.length), s = 0.85 + hsh(a, b + 33) * 0.75, r = this.tpl[k].r * s; if (!this.avoid.some(q => Math.hypot(x - q.x, z - q.z) < q.r + r)) c = { x, z, r: r * 1.02 + 14, k, s, sy: s * (0.85 + hsh(a, 91) * 0.4), yaw: hsh(a + 5, b + 1) * 6.283 }; }
+    if (hsh(a * 7 + 3, b * 13 + 5) <= 0.62) { const { x, z } = cellSpot(a, b), k = Math.floor(hsh(a + 77, b) * this.tpl.length), s = 0.85 + hsh(a, b + 33) * 0.75, r = this.tpl[k].r * s; if (!this.avoid.some(q => Math.hypot(x - q.x, z - q.z) < q.r + r)) c = { x, z, r: r * 1.02 + 14, k, s, sy: s * (0.85 + hsh(a, 91) * 0.4), yaw: hsh(a + 5, b + 1) * 6.283 }; }
     this.memo.set(key, c); return c;
   }
   /** Altura del terreno de una isla en un punto del mundo. */

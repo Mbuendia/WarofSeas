@@ -29,7 +29,7 @@ export class Touch {
   /** Al pausar o abrir una hoja no puede quedarse nada apretado. */
   release() { this.center(); this.looks.clear(); this.held.clear(); this.root.querySelectorAll('.tb.on').forEach(e => e.classList.remove('on')); this.g.input.release(); }
   frame() {
-    const g = this.g, a = g.aim, use = g.canDock ? 'Atracar' : g.canLand ? 'Desembarcar' : g.canWin ? 'Tomar la isla' : g.ports.site ? 'Fundar un puerto' : '', gun = g.save.weapon > 0, k = `${use}|${gun}|${a.clamped}|${a.ready >= 1}|${g.cruise}|${g.esp.dives}|${g.esp.down}`;
+    const g = this.g, a = g.aim, use = g.canDock ? 'Atracar' : g.canLand ? 'Desembarcar' : g.mercado.at ? 'Comerciar' : g.canWin ? 'Tomar la isla' : g.ports.site ? 'Fundar un puerto' : '', gun = g.save.weapon > 0, k = `${use}|${gun}|${a.clamped}|${a.ready >= 1}|${g.cruise}|${g.esp.dives}|${g.esp.down}`;
     this.ring.style.strokeDashoffset = String(100 - clamp(a.ready) * 100); if (k === this.last) return; this.last = k; const u = this.root.querySelector<HTMLElement>('.usar')!; u.classList.toggle('ver', !!use); if (use) { u.querySelector('span')!.textContent = use; u.setAttribute('aria-label', use); }
     this.root.classList.toggle('sin', !gun); this.root.classList.toggle('con-lanz', !!g.esp.own); this.root.classList.toggle('sub', g.esp.dives); { const d = this.root.querySelector('.inmersion')!, t = g.esp.down ? 'Subir' : 'Bajar'; d.classList.toggle('fijo', g.esp.down); d.querySelector('span')!.textContent = t; d.setAttribute('aria-label', t); } this.fire.classList.toggle('mal', a.clamped); this.fire.classList.toggle('lista', a.ready >= 1); this.root.querySelector('.rumbo-t')!.classList.toggle('fijo', g.cruise);
   }

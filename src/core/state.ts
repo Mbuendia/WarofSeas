@@ -1,5 +1,5 @@
 // Estado guardable y fórmulas de economía. Sin dibujado.
-import { FACTIONS, LAST, MATS, OWN, NO_MODS, PIECES, PLAYABLE, PORT_COST, QUEEN_SEA, SHIPS, ULTS, ULT_SHIP, UPGRADES, WEAPONS, ZONES, autoRate, caste, isPort, type FactionId, type MatId, type Mods, type Piece, type PieceKind, type PortKind, type ShipClass, type Upgrade, type UpgradeId } from './config';
+import { FACTIONS, LAST, MARKETS, MATS, OWN, NO_MODS, PIECES, PLAYABLE, PORT_COST, QUEEN_SEA, SHIPS, ULTS, ULT_SHIP, UPGRADES, WEAPONS, ZONES, autoRate, caste, isPort, type FactionId, type Market, type MatId, type Mods, type Piece, type PieceKind, type PortKind, type ShipClass, type Upgrade, type UpgradeId } from './config';
 
 /** Puerto fundado: oficio, sitio y rumbo del muelle. */
 export interface PortSave { k: PortKind; x: number; z: number; yaw: number }
@@ -10,7 +10,9 @@ export interface Save {
   queen: boolean;
   /** Puertos fundados, en cuál estás (-1 = casa) y mapa descubierto. */
   ports: PortSave[]; port: number; seen: string;
-  /** Barco de receta que llevas puesto (-1 = el de línea), los que has armado y las recetas que sabes. */
+  /** Barcos de línea comprados (`ship` es el mayor de ellos), hasta cuál se ha descubierto en el astillero y barco que quieres conseguir (-1 = ninguno). */
+  line: number[]; known: number; goal: number;
+  /** Casco que llevas puesto (-1 = tu mejor barco de línea), los de receta que has armado y las recetas que sabes. */
   hull: number; fleet: number[]; recipes: number[];
   /** Materiales de los señores del mar, cuántas veces has hundido a cada uno y lo que ha pasado en la isla de los maestros. */
   mats: Record<MatId, number>; lords: Record<MatId, number>; notes: string[];
@@ -27,7 +29,7 @@ const none = () => Object.fromEntries(MATS.map(m => [m.id, 0])) as Record<MatId,
 export function newSave(): Save {
   const up = Object.fromEntries(UPGRADES.map(u => [u.id, 0])) as Record<UpgradeId, number>;
   return {
-    v: 2, faction: null, gold: 0, ship: 0, weapon: 0, up, bestZone: 0, legend: 0, won: false, seenIntro: false, queen: false, ports: [], port: -1, seen: '', rate: 0, hull: -1, fleet: [], recipes: [], mats: none(), lords: none(), notes: [], rig: {}, extra: {},
+    v: 2, faction: null, gold: 0, ship: 0, weapon: 0, up, bestZone: 0, legend: 0, won: false, seenIntro: false, queen: false, ports: [], port: -1, seen: '', rate: 0, line: [0], known: 1, goal: -1, hull: -1, fleet: [], recipes: [], mats: none(), lords: none(), notes: [], rig: {}, extra: {},
     stats: { earned: 0, sunk: 0, trips: 0, deaths: 0, time: 0 },
     settings: { quality: 2, volume: 0.7, music: 0.7, voces: true, sens: 1, invertY: false, dps: true, auto: true },
   };
@@ -45,15 +47,23 @@ export function modsOf(s: Save): Mods {
   return { ...NO_MODS, ...(s.faction ? FACTIONS[s.faction].mods : {}) };
 }
 
-/** Casco que llevas puesto: el de línea o uno de receta. */
-export const hullOf = (s: Save) => (s.hull > LAST ? s.hull : s.ship);
-/** Números del casco puesto. Uno de receta multiplica los de tu barco de línea y reparte su pegada entre las piezas que lleva. */
+/** Casco que llevas puesto: tu mejor barco de línea, otro anterior o uno de receta. */
+export const hullOf = (s: Save) => (s.hull >= 0 ? s.hull : s.ship);
+/** ¿Tienes ese barco? */
+export const owns = (s: Save, i: number) => (i > LAST ? s.fleet.includes(i) : i === s.ship || s.line.includes(i));
+/** ¿Se enseña en el astillero? Los de línea, al llegar al anterior o al reunir su precio; los de receta, al aprenderla. Los demás llevan una bandera. */
+export const revealed = (s: Save, i: number) => (i > LAST ? s.recipes.includes(i) : i <= Math.max(s.ship + 1, s.known) || owns(s, i) || s.gold >= shipCost(s, i));
+/** Apunta los barcos descubiertos, para que no se vuelvan a tapar al gastar el oro. */
+export function notice(s: Save) { for (let i = LAST; i > s.known; i--) if (revealed(s, i)) { s.known = i; return; } }
+/** Arma que monta el casco puesto: un barco de línea anterior lleva la mejor que aguanta. */
+export function weaponOf(s: Save): number { const c = hullOf(s); let w = s.weapon; if (c <= LAST) while (WEAPONS[w].minShip > c) w--; return w; }
+/** Números del casco puesto. Un barco de línea lleva los suyos. Uno de receta multiplica los de tu barco de línea y reparte su pegada entre las piezas que lleva. */
 export function shipNow(s: Save): ShipClass {
   const c = SHIPS[hullOf(s)], x = c.special, b = SHIPS[s.ship]; if (!x) return c;
   return { ...c, hp: b.hp * x.hp, speed: b.speed * x.speed, turn: b.turn * x.turn, accel: b.accel * 1.1, ram: b.ram * x.ram, pow: (b.pow * x.dmg * lineGuns(s)) / baseGuns(s) };
 }
 export function stats(s: Save): Stats {
-  const m = modsOf(s), c = shipNow(s), x = c.special, w = WEAPONS[s.weapon], u = s.up;
+  const m = modsOf(s), c = shipNow(s), x = c.special, w = WEAPONS[weaponOf(s)], u = s.up;
   return {
     hp: c.hp * 1.13 ** u.casco * m.hp,
     speed: c.speed * (1 + 0.045 * u.velas + 0.02 * u.carena) * m.speed,
@@ -65,7 +75,7 @@ export function stats(s: Save): Stats {
     range: w.range * (1 + 0.05 * u.alcance) * m.range,
     shotSpeed: w.speed * Math.sqrt((1 + 0.05 * u.alcance) * m.range),
     spread: w.spread * 0.93 ** u.punteria,
-    guns: s.weapon === 0 ? 0 : gunsOf(s),
+    guns: weaponOf(s) === 0 ? 0 : gunsOf(s),
     crit: 0.02 * u.punteria,
     ram: c.ram * 1.17 ** u.espolon * m.ram,
     regen: (0.0018 * u.carpintero + (x?.regen ?? 0)) * m.regen,
@@ -95,7 +105,7 @@ export function gunStats(t: Stats, k: PieceKind): Gun {
   return { dmg: t.dmg * k.dmg, reload: t.reload * k.reload, range, speed: k.lob ? Math.sqrt(9.81 * range * 1.6) : t.shotSpeed * Math.sqrt(k.range), spread: t.spread * k.spread };
 }
 /** Daño de cada misil o torpedo; 0 si el casco no lleva lanzadores. */
-export function ownDmg(s: Save, t: Stats): number { const x = SHIPS[hullOf(s)].special; if (!x?.own || !s.weapon) return 0; const o = OWN[x.own]; return ((((dpsOf(t) * baseGuns(s)) / gunsOf(s)) / x.dmg) * o.power) / o.n; }
+export function ownDmg(s: Save, t: Stats): number { const x = SHIPS[hullOf(s)].special; if (!x?.own || !weaponOf(s)) return 0; const o = OWN[x.own]; return ((((dpsOf(t) * baseGuns(s)) / gunsOf(s)) / x.dmg) * o.power) / o.n; }
 /** Daño por segundo con los lanzadores incluidos. */
 export function powerOf(s: Save, t: Stats): number { const x = SHIPS[hullOf(s)].special; return dpsOf(t) + (x?.own ? (ownDmg(s, t) * OWN[x.own].n) / OWN[x.own].reload : 0); }
 export const ultOf = (s: Save) => (s.faction && s.ship >= ULT_SHIP ? ULTS[s.faction] ?? null : null);
@@ -136,7 +146,7 @@ function nice(x: number): number {
 
 /** Una pieza más por banda, solo para el casco puesto: vale según el siguiente barco de línea y lo que suma a la andanada. */
 export function extraCost(s: Save): number { const h = hullOf(s), i = caste(h), next = i < LAST ? SHIPS[i + 1].cost : SHIPS[LAST].cost * 4; return nice(((next * 1.5) / SHIPS[h].gunsMax) * 1.35 ** extraOf(s) * modsOf(s).cost); }
-export function extraBlock(s: Save): Block { return extraOf(s) >= SHIPS[hullOf(s)].extra ? 'max' : s.weapon === 0 ? 'sinarma' : s.gold >= extraCost(s) ? null : 'oro'; }
+export function extraBlock(s: Save): Block { return extraOf(s) >= SHIPS[hullOf(s)].extra ? 'max' : weaponOf(s) === 0 ? 'sinarma' : s.gold >= extraCost(s) ? null : 'oro'; }
 export function buyExtra(s: Save): boolean { if (extraBlock(s)) return false; s.gold -= extraCost(s); s.extra[hullOf(s)] = extraOf(s) + 1; return true; }
 
 export type Block = 'oro' | 'tope' | 'barco' | 'zona' | 'reina' | 'max' | 'sinarma' | 'puerto' | null;
@@ -155,32 +165,37 @@ export function buyUpgrade(s: Save, id: UpgradeId): boolean {
   s.gold -= upgradeCost(s, u); s.up[id]++;
   return true;
 }
-export function shipBlock(s: Save): Block {
-  if (s.ship >= LAST) return 'max';
-  return s.gold >= shipCost(s, s.ship + 1) ? null : 'oro';
+export function shipBlock(s: Save, i = s.ship + 1): Block {
+  if (i > LAST || owns(s, i)) return 'max';
+  return s.gold >= shipCost(s, i) ? null : 'oro';
 }
-export function buyShip(s: Save): boolean {
-  if (shipBlock(s)) return false;
-  s.gold -= shipCost(s, s.ship + 1); s.ship++; s.hull = -1;
+/** Compra un barco de línea, el siguiente o cualquier otro, y se queda puesto. */
+export function buyShip(s: Save, i = s.ship + 1): boolean {
+  if (shipBlock(s, i)) return false;
+  s.gold -= shipCost(s, i); s.line = [...new Set([...s.line, s.ship, i])].sort((a, b) => a - b); if (i > s.ship) { s.ship = i; s.hull = -1; } else s.hull = i; s.known = Math.max(s.known, i); if (s.goal === i) s.goal = -1;
   return true;
 }
 /** Qué falta para armar un barco de receta. */
-export type RecipeBlock = 'tengo' | 'receta' | 'barco' | 'material' | 'oro' | null;
+export type RecipeBlock = 'tengo' | 'receta' | 'barco' | 'material' | 'oro' | 'regalo' | null;
 export function recipeBlock(s: Save, i: number): RecipeBlock {
   const x = SHIPS[i]?.special; if (!x || !s.recipes.includes(i)) return 'receta';
   if (s.fleet.includes(i)) return 'tengo';
-  if (s.ship < x.need) return 'barco';
+  if (!x.gift && s.ship < x.need) return 'barco';
   if (MATS.some(m => s.mats[m.id] < (x.mats[m.id] ?? 0))) return 'material';
+  if (x.gift) return 'regalo';
   return s.gold >= shipCost(s, i) ? null : 'oro';
 }
 /** Arma un barco de receta y se queda puesto. */
 export function buyRecipe(s: Save, i: number): boolean {
   if (recipeBlock(s, i)) return false; const x = SHIPS[i].special!;
-  s.gold -= shipCost(s, i); for (const m of MATS) s.mats[m.id] -= x.mats[m.id] ?? 0; s.fleet.push(i); s.hull = i;
+  s.gold -= shipCost(s, i); for (const m of MATS) s.mats[m.id] -= x.mats[m.id] ?? 0; s.fleet.push(i); s.hull = i; if (s.goal === i) s.goal = -1;
   return true;
 }
-/** Cambia de casco entre los que ya tienes; por debajo del 13 vuelve al de línea. */
-export function pickHull(s: Save, i: number): boolean { const h = i > LAST ? i : -1; if (h === s.hull || (h >= 0 && !s.fleet.includes(h))) return false; s.hull = h; return true; }
+/** Cambia de casco entre los que ya tienes. */
+export function pickHull(s: Save, i: number): boolean { if (i === hullOf(s) || !owns(s, i)) return false; s.hull = i === s.ship ? -1 : i; return true; }
+export const matCost = (s: Save, m: Market) => nice(m.cost * modsOf(s).cost);
+/** Compra una unidad en una isla de comercio. */
+export function buyMat(s: Save, id: MatId): boolean { const m = MARKETS.find(q => q.id === id); if (!m || s.gold < matCost(s, m) || s.mats[id] >= 999) return false; s.gold -= matCost(s, m); s.mats[id]++; return true; }
 export function weaponBlock(s: Save): Block {
   if (s.weapon >= WEAPONS.length - 1) return 'max';
   if (WEAPONS[s.weapon + 1].minShip > s.ship) return 'barco';
@@ -200,7 +215,7 @@ export function migrate(raw: Record<string, unknown>): Record<string, unknown> {
 export function prestige(s: Save): Save {
   const n = newSave();
   // Las recetas aprendidas no se olvidan, y lo que no se gastó sigue en el arcón.
-  n.recipes = s.recipes; n.mats = s.mats; n.lords = s.lords; n.notes = s.notes;
+  n.known = s.known; n.goal = s.goal > LAST ? s.goal : -1; n.recipes = s.recipes; n.mats = s.mats; n.lords = s.lords; n.notes = s.notes;
   n.legend = s.legend + 1; n.settings = s.settings; n.stats = s.stats; n.seenIntro = true;
   return n;
 }
@@ -232,13 +247,14 @@ export function parseSave(text: string | null): Save | null {
     const seen = new Set<string>(), ports = (Array.isArray(r.ports) ? r.ports : []).filter(p => p && isPort(p.k) && !seen.has(p.k) && [p.x, p.z, p.yaw].every(Number.isFinite) && seen.add(p.k)).map(({ k, x, z, yaw }) => ({ k, x, z, yaw })), s = r.settings;
     const queen = r.queen === true, set = (x: unknown, ok: (q: unknown) => boolean) => [...new Set(Array.isArray(x) ? x.filter(ok) : [])], isX = (q: unknown) => Number.isInteger(q) && (q as number) > LAST && (q as number) < SHIPS.length;
     const recipes = set(r.recipes, isX) as number[], fleet = (set(r.fleet, isX) as number[]).filter(i => recipes.includes(i)), whole = (x: Record<string, number>) => Object.fromEntries(Object.entries(x).map(([k, n]) => [k, Math.min(999, Math.floor(Math.max(0, n)))])) as Record<MatId, number>;
+    const ship = int(r.ship, 0, 0, LAST), line = Array.isArray(r.line) ? (set(r.line, q => Number.isInteger(q) && (q as number) >= 0 && (q as number) <= LAST) as number[]) : Array.from({ length: ship + 1 }, (_, i) => i); // antes se compraban en orden
     // Quien ya la hundió antes de que hubiera materiales no se queda sin las suyas.
     const mats = whole(all(r.mats ? none() : { ...none(), corona: queen ? 2 : 0 }, r.mats));
     return {
-      v: 2, faction: r.faction && PLAYABLE.includes(r.faction) ? r.faction : null, gold: num(r.gold, 0), ship: int(r.ship, 0, 0, LAST), weapon: int(r.weapon, 0, 0, WEAPONS.length - 1),
+      v: 2, faction: r.faction && PLAYABLE.includes(r.faction) ? r.faction : null, gold: num(r.gold, 0), ship, weapon: int(r.weapon, 0, 0, WEAPONS.length - 1),
       up: Object.fromEntries(UPGRADES.map(u => [u.id, int(r.up?.[u.id], 0, 0, topLevel(u))])) as Record<UpgradeId, number>, bestZone: int(r.bestZone, 0, 0, ZONES.length - 1), legend: int(r.legend, 0, 0, 500),
       won: r.won === true, seenIntro: r.seenIntro === true, queen, ports, port: int(r.port, -1, -1, ports.length - 1), seen: typeof r.seen === 'string' ? r.seen : '', rate: num(r.rate, 0),
-      hull: fleet.includes(r.hull as number) ? (r.hull as number) : -1, fleet, recipes, mats, lords: whole(all(none(), r.lords)), notes: set(r.notes, q => typeof q === 'string' && q.length < 40).slice(0, 60) as string[],
+      line, known: int(r.known, Math.min(LAST, ship + 1), 0, LAST), goal: int(r.goal, -1, -1, SHIPS.length - 1), hull: fleet.includes(r.hull as number) || (r.hull !== ship && line.includes(r.hull as number)) ? (r.hull as number) : -1, fleet, recipes, mats, lords: whole(all(none(), r.lords)), notes: set(r.notes, q => typeof q === 'string' && q.length < 40).slice(0, 60) as string[],
       rig: parseRig(r.rig), extra: Object.fromEntries(SHIPS.map((c, i) => [i, int((r.extra as Record<number, unknown> | undefined)?.[i], 0, 0, c.extra)]).filter(([, n]) => n)),
       stats: all(b.stats, r.stats) as Save['stats'],
       settings: { quality: int(s?.quality, b.settings.quality, 0, 2), volume: num(s?.volume, b.settings.volume, 0, 1), music: num(s?.music, b.settings.music, 0, 1), voces: s?.voces !== false, sens: num(s?.sens, 1, 0.2, 2), invertY: s?.invertY === true, dps: s?.dps !== false, auto: s?.auto !== false },

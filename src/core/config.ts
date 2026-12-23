@@ -31,8 +31,8 @@ export type Rank = 'comun' | 'raro' | 'epico' | 'legendario' | 'mitico';
 export const RANKS: Record<Rank, { name: string; color: string }> = {
   comun: { name: 'Común', color: '#b9c4be' }, raro: { name: 'Raro', color: '#5fb4e8' }, epico: { name: 'Épico', color: '#c08bf0' }, legendario: { name: 'Legendario', color: '#f0bd4d' }, mitico: { name: 'Mítico', color: '#ff6f61' },
 };
-/** Lo que sueltan los señores del mar y la Reina Negra. */
-export type MatId = 'ambar' | 'fuego' | 'plata' | 'alma' | 'caldera' | 'corona' | 'perla';
+/** Lo que sueltan los señores del mar y la Reina Negra, y lo que se compra en las islas de comercio. */
+export type MatId = 'ambar' | 'fuego' | 'plata' | 'alma' | 'caldera' | 'corona' | 'perla' | 'cedro' | 'azufre' | 'seda' | 'acero';
 export const MATS: { id: MatId; name: string; color: string; from: string }[] = [
   { id: 'ambar', name: 'Ámbar de tormenta', color: '#e9a23b', from: 'El Jarl de Ámbar, en la Ruta del Ámbar' },
   { id: 'fuego', name: 'Fuego eterno', color: '#ff6a2a', from: 'La Salamandra, en el Mar de las Galeras' },
@@ -41,6 +41,10 @@ export const MATS: { id: MatId; name: string; color: string; from: string }[] = 
   { id: 'caldera', name: 'Corazón de caldera', color: '#d9683c', from: 'El Yunque, en las Rutas del Carbón' },
   { id: 'corona', name: 'Esquirla de la corona negra', color: '#a89ad6', from: 'La Reina Negra' },
   { id: 'perla', name: 'Perla del abismo', color: '#9ad7ea', from: 'El Ahogado, en el Mar de los Sargazos' },
+  { id: 'cedro', name: 'Tablones de cedro', color: '#c98a52', from: 'Se compran en la Isla del Cedro, al borde de la Ruta del Ámbar' },
+  { id: 'azufre', name: 'Azufre', color: '#e8dc4a', from: 'Se compra en la Isla del Azufre, en las Aguas de la Pólvora' },
+  { id: 'seda', name: 'Velas de seda', color: '#f0a8c4', from: 'Se compran en la Isla de la Seda, en el Golfo de los Galeones' },
+  { id: 'acero', name: 'Planchas de acero', color: '#8fb4d0', from: 'Se compran en la Isla de la Fragua, en la Línea de Batalla' },
 ];
 /** Barco de receta: solo lo lleva el jugador. Sus números multiplican los del mejor barco de línea que tengas, así que no se queda viejo. */
 export interface Special {
@@ -49,6 +53,7 @@ export interface Special {
   hp: number; speed: number; turn: number; ram: number; dmg: number;
   gold?: number; loot?: number; burn?: number; regen?: number; /** Multiplica el daño que recibe. */ armor?: number; /** Parte de los disparos que lo atraviesan sin hacerle nada. */ ghost?: number;
   /** Lanzadores fijos. */ own?: 'misil' | 'torpedo'; /** Puede sumergirse. */ dive?: boolean;
+  /** No se compra: te lo entregan al reunir los materiales. El texto dice dónde. Hasta saber la receta no aparece en ninguna lista. */ gift?: string;
   trait: string;
 }
 export interface ShipClass {
@@ -74,19 +79,19 @@ const LINEA: ShipClass[] = [
   { id: 'acorazado', rank: 'legendario', name: 'Acorazado', era: '1910', blurb: 'Acero de proa a popa y torres que apuntan solas a cualquier banda.', cost: 660000000000, hp: 3.3e6, speed: 19, turn: 0.34, accel: 0.85, mass: 900, guns0: 10, gunsMax: 20, extra: 18, ram: 380000, pow: 3.4 },
   { id: 'leviatan', rank: 'mitico', name: 'Leviatán', era: 'Fuera de su tiempo', blurb: 'El mayor barco que nadie botará nunca. Los piratas aún no lo saben.', cost: 2700000000000, hp: 1.05e7, speed: 20.5, turn: 0.33, accel: 0.85, mass: 1400, guns0: 12, gunsMax: 24, extra: 24, ram: 1.3e6, pow: 4 },
 ];
-/** Último barco de línea: los que se compran en orden. Detrás van los de receta. */
+/** Último barco de línea: los que se compran con oro. Detrás van los de receta. */
 export const LAST = LINEA.length - 1;
 const X = (id: string, rank: Rank, name: string, era: string, blurb: string, cost: number, guns0: number, gunsMax: number, extra: number, special: Special): ShipClass => { const b = LINEA[special.need]; return { id, rank, special, name, era, blurb, cost, hp: b.hp * special.hp, speed: b.speed * special.speed, turn: b.turn * special.turn, accel: b.accel, mass: b.mass, guns0, gunsMax, extra, ram: b.ram * special.ram, pow: b.pow * special.dmg }; };
 /** Barcos de receta. Las partidas guardan su número: los nuevos, siempre al final. */
 const RECETAS: ShipClass[] = [
-  X('jabeque', 'raro', 'Jabeque', 'Siglo XV', 'Tres velas latinas y quince remos por banda. Nadie lo alcanza y nadie lo ve venir.', 32000, 3, 7, 6, { need: 4, mats: { ambar: 2 }, hp: 0.95, speed: 1.28, turn: 1.4, ram: 1, dmg: 1.05, loot: 1.35, trait: 'Muy rápido y botín flotante +35 %' }),
-  X('drakkar', 'raro', 'Drakkar del Ámbar', 'Saga antigua', 'La proa de un dios viejo. Lo que toca, lo parte.', 300000, 4, 4, 5, { need: 5, mats: { ambar: 3, fuego: 1 }, hp: 1.15, speed: 1.15, turn: 1.2, ram: 2.6, dmg: 0.95, regen: 0.002, trait: 'Embestida ×2,6 y madera que se cierra sola' }),
-  X('galeaza', 'epico', 'Galeaza del Fuego', 'Siglo XVI', 'Una fortaleza a remo con braseros que no se apagan ni bajo el agua.', 1700000, 5, 7, 8, { need: 6, mats: { fuego: 3, ambar: 1 }, hp: 1.3, speed: 1.02, turn: 1, ram: 1.5, dmg: 1.1, burn: 0.6, trait: 'Cada impacto quema: +60 % de daño en 4 s' }),
-  X('bergantin', 'epico', 'Bergantín de la Viuda', 'Siglo XVII', 'Barco de corso, de los que vuelven siempre con la bodega llena.', 19000000, 7, 9, 9, { need: 7, mats: { plata: 3, fuego: 1 }, hp: 1.05, speed: 1.22, turn: 1.3, ram: 1, dmg: 1.15, gold: 1.35, loot: 1.3, trait: 'Oro +35 % y botín flotante +30 %' }),
-  X('holandes', 'legendario', 'Holandés Errante', 'Fuera del tiempo', 'Lleva siglos hundido. A él no se lo han dicho.', 320000000, 14, 26, 20, { need: 8, mats: { alma: 3, plata: 1 }, hp: 1.2, speed: 1.12, turn: 1.15, ram: 1.2, dmg: 1.2, ghost: 0.3, regen: 0.003, trait: 'Tres de cada diez disparos lo atraviesan' }),
-  X('monitor', 'legendario', 'Monitor', '1862', 'Casi no asoma del agua: una coraza, dos torres y mucho humo.', 45000000000, 4, 4, 6, { need: 10, mats: { caldera: 3, alma: 1 }, hp: 1.35, speed: 0.98, turn: 1.25, ram: 1.4, dmg: 1.25, armor: 0.6, trait: 'Recibe un 40 % menos de daño' }),
-  X('lanzamisiles', 'legendario', 'Crucero lanzamisiles', 'De otro siglo', 'Los planos hablan de flechas que buscan solas su blanco. La herrera jura que funcionan.', 1300000000000, 4, 4, 6, { need: 11, mats: { caldera: 3, corona: 1 }, hp: 1.05, speed: 1.18, turn: 1.15, ram: 0.8, dmg: 0.75, own: 'misil', trait: 'Ocho misiles que persiguen al enemigo, a cualquier banda' }),
-  X('submarino', 'mitico', 'Nautilo', 'Nadie sabe cuándo', 'El único barco que se hunde cuando quiere.', 3300000000000, 1, 1, 0, { need: 11, mats: { perla: 2, caldera: 2, corona: 1 }, hp: 0.9, speed: 1.15, turn: 1.35, ram: 1.6, dmg: 0.35, own: 'torpedo', dive: true, trait: 'Se sumerge: nadie te ve ni te da. Torpedos a proa' }),
+  X('jabeque', 'raro', 'Jabeque', 'Siglo XV', 'Tres velas latinas y quince remos por banda. Nadie lo alcanza y nadie lo ve venir.', 32000, 3, 7, 6, { need: 4, mats: { ambar: 1, cedro: 2 }, hp: 0.95, speed: 1.28, turn: 1.4, ram: 1, dmg: 1.05, loot: 1.35, trait: 'Muy rápido y botín flotante +35 %' }),
+  X('drakkar', 'raro', 'Drakkar del Ámbar', 'Saga antigua', 'La proa de un dios viejo. Lo que toca, lo parte.', 300000, 4, 4, 5, { need: 5, mats: { ambar: 2, cedro: 2 }, hp: 1.15, speed: 1.15, turn: 1.2, ram: 2.6, dmg: 0.95, regen: 0.002, trait: 'Embestida ×2,6 y madera que se cierra sola' }),
+  X('galeaza', 'epico', 'Galeaza del Fuego', 'Siglo XVI', 'Una fortaleza a remo con braseros que no se apagan ni bajo el agua.', 1700000, 5, 7, 8, { need: 6, mats: { fuego: 2, azufre: 2 }, hp: 1.3, speed: 1.02, turn: 1, ram: 1.5, dmg: 1.1, burn: 0.6, trait: 'Cada impacto quema: +60 % de daño en 4 s' }),
+  X('bergantin', 'epico', 'Bergantín de la Viuda', 'Siglo XVII', 'Barco de corso, de los que vuelven siempre con la bodega llena.', 19000000, 7, 9, 9, { need: 7, mats: { plata: 2, seda: 2 }, hp: 1.05, speed: 1.22, turn: 1.3, ram: 1, dmg: 1.15, gold: 1.35, loot: 1.3, trait: 'Oro +35 % y botín flotante +30 %' }),
+  X('holandes', 'legendario', 'Holandés Errante', 'Fuera del tiempo', 'Lleva siglos hundido. A él no se lo han dicho.', 320000000, 14, 26, 20, { need: 8, mats: { alma: 3, seda: 1 }, hp: 1.2, speed: 1.12, turn: 1.15, ram: 1.2, dmg: 1.2, ghost: 0.3, regen: 0.003, trait: 'Tres de cada diez disparos lo atraviesan' }),
+  X('monitor', 'legendario', 'Monitor', '1862', 'Casi no asoma del agua: una coraza, dos torres y mucho humo.', 45000000000, 4, 4, 6, { need: 10, mats: { caldera: 2, acero: 2 }, hp: 1.35, speed: 0.98, turn: 1.25, ram: 1.4, dmg: 1.25, armor: 0.6, trait: 'Recibe un 40 % menos de daño' }),
+  X('lanzamisiles', 'legendario', 'Crucero lanzamisiles', 'De otro siglo', 'Los planos hablan de flechas que buscan solas su blanco. La herrera jura que funcionan.', 1300000000000, 4, 4, 6, { need: 11, mats: { caldera: 2, azufre: 3, corona: 1 }, hp: 1.05, speed: 1.18, turn: 1.15, ram: 0.8, dmg: 0.75, own: 'misil', trait: 'Ocho misiles que persiguen al enemigo, a cualquier banda' }),
+  X('submarino', 'mitico', 'Nautilo', 'Nadie sabe cuándo', 'El único barco que se hunde cuando quiere.', 3300000000000, 1, 1, 0, { need: 11, mats: { perla: 2, acero: 2, corona: 1 }, hp: 0.9, speed: 1.15, turn: 1.35, ram: 1.6, dmg: 0.35, own: 'torpedo', dive: true, trait: 'Se sumerge: nadie te ve ni te da. Torpedos a proa' }),
 ];
 export const SHIPS: ShipClass[] = [...LINEA, ...RECETAS];
 /** Barco de línea al que equivale un casco: manda en todo lo que depende del tamaño. */
@@ -359,7 +364,18 @@ export const preys = (a: EnemyKind, b: EnemyKind) => a.behave !== 'huye' && !isB
 export const PIRATE_ISLAND = { x: 4860, z: 9990, r: 210 };
 /** La isla de los maestros: la única habitada que no es tuya. */
 export const MASTERS_ISLAND = { x: -1130, z: 1190, r: 215 };
+/** Islas de comercio: se atraca al costado y se compra el material con oro. `cell` es la isla del archipiélago en la que están y x, z su centro. */
+export interface Market { id: MatId; name: string; line: string; port: PortKind; cell: [number, number]; x: number; z: number; cost: number }
+export const MARKETS: Market[] = [
+  { id: 'cedro', name: 'Isla del Cedro', line: 'Huele a serrín desde media milla', port: 'dique', cell: [1, 0], x: 954.6, z: -240.1, cost: 3000 },
+  { id: 'azufre', name: 'Isla del Azufre', line: 'Aquí nadie enciende la pipa', port: 'polvorin', cell: [2, 3], x: 2150.6, z: 2853.5, cost: 120000 },
+  { id: 'seda', name: 'Isla de la Seda', line: 'Telas que pesan menos que el viento', port: 'lonja', cell: [0, 4], x: -74.2, z: 4044.9, cost: 1500000 },
+  { id: 'acero', name: 'Isla de la Fragua', line: 'Los hornos no se apagan ni de noche', port: 'pilotos', cell: [1, 7], x: 1114.8, z: 6617.5, cost: 3e9 },
+];
 export const DOCK = { x: 0, z: 42, r: 34 };
+
+/** Metros por segundo a nudos. */
+export const knots = (v: number) => v * 1.94384;
 
 export function zoneAt(x: number, z: number): number {
   const d = Math.hypot(x, z);
