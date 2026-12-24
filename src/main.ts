@@ -1,5 +1,9 @@
 import './ui/style.css';
-import lamina from './ui/carga.webp';
+import fondo from './ui/carga/fondo.webp';
+import agua1 from './ui/carga/agua1.webp';
+import agua2 from './ui/carga/agua2.webp';
+import pirata from './ui/carga/pirata.webp';
+import navio from './ui/carga/navio.webp';
 import { Game } from './game/game';
 import { Ui } from './ui/ui';
 import { Bot, coldShaders, shot } from './dev';
@@ -10,7 +14,7 @@ if (dev && location.search.includes('frio')) coldShaders();
 for (const k of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(k, e => e.preventDefault(), { passive: false });
 document.addEventListener('touchmove', e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
 const carga = document.createElement('div'); carga.id = 'carga';
-carga.innerHTML = `<div class="lamina"><img src="${lamina}" alt=""><i class="sol"></i><i class="lumbre"></i>${[[15, 62, 3, 27], [18, 61, 9, 34], [21, 63, 5, 24], [23, 62, 12, 37], [26, 63, 7, 30], [28, 62, 14, 26], [20, 60, 11, 41]].map(([x, y, dx, dy], i) => `<i class="pavesa" style="left:${x}%;top:${y}%;--x:${dx}vh;--y:-${dy}vh;animation-delay:${-i * 1.37}s"></i>`).join('')}</div><h1>Mareas<br>de Hierro</h1><div class="avance"><p>Llenando el mar</p><i><b></b></i></div>`; document.body.append(carga);
+carga.innerHTML = `<div class="lamina">${[[fondo, 'fondo'], [fondo, 'nubes'], [agua1, 'agua'], [agua2, 'agua b'], [pirata, 'pirata'], [navio, 'navio']].map(([src, k]) => `<img src="${src}" class="${k}" alt="">`).join('')}<i class="sol"></i><i class="lumbre"></i>${[[15, 62, 3, 27], [18, 61, 9, 34], [21, 63, 5, 24], [23, 62, 12, 37], [26, 63, 7, 30], [28, 62, 14, 26], [20, 60, 11, 41]].map(([x, y, dx, dy], i) => `<i class="pavesa" style="left:${x}%;top:${y}%;--x:${dx}vh;--y:-${dy}vh;animation-delay:${-i * 1.37}s"></i>`).join('')}</div><h1>Mareas<br>de Hierro</h1><div class="avance"><p>Llenando el mar</p><i><b></b></i></div>`; document.body.append(carga);
 const paint = () => new Promise<void>(ok => { const id = setTimeout(ok, 120); requestAnimationFrame(() => { clearTimeout(id); setTimeout(ok, 0); }); });
 async function main() {
   await paint(); await Promise.race([document.fonts.load("600 40px 'Grenze Gotisch Variable'"), new Promise(o => setTimeout(o, 1500))]);
