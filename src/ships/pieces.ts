@@ -24,7 +24,7 @@ export class PB {
   pos = new Buf(3); nor = new Buf(3); uv = new Buf(2); col = new Buf(3); mat = new Buf(4); piv = new Buf(3); inf = new Buf(4); rig = new Buf(4); idx: number[] = [];
   tags: { tag: string; from: number; to: number; order: number }[] = [];
   armT: number[] = []; mast = 0; rigv: [number, number, number, number, number] = [0, 0, 0, 0, 0]; pivot: V3 | null = null; r = rng(11);
-  mx: THREE.Matrix4 | null = null; private nm = new THREE.Matrix3(); private start = 0; private cur = { tag: '', order: 0, mat: C.roble as Mat, seed: 0 };
+  mx: THREE.Matrix4 | null = null; /** Tuerce lo que se dibuja, ya en su sitio: para casas inclinadas. */ warp: ((p: V3) => V3) | null = null; private nm = new THREE.Matrix3(); private start = 0; private cur = { tag: '', order: 0, mat: C.roble as Mat, seed: 0 };
   get verts() { return this.pos.n / 3; }
   at(m: THREE.Matrix4 | null, f: () => void) { const o = this.mx; this.mx = o && m ? o.clone().multiply(m) : (m ?? o); if (this.mx) this.nm.getNormalMatrix(this.mx); f(); this.mx = o; if (o) this.nm.getNormalMatrix(o); }
   /** Abre una pieza nueva: todo lo que se dibuje dentro de f se mueve junto. */
@@ -39,6 +39,7 @@ export class PB {
   v(p: V3, n: V3, u: number, w: number) {
     const q = this.cur.mat, c = col(q.c); let [x, y, z] = p, [a, b, d] = n;
     if (this.mx) { const e = this.mx.elements, k = this.nm.elements; [x, y, z] = [e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]]; [a, b, d] = [k[0] * a + k[3] * b + k[6] * d, k[1] * a + k[4] * b + k[7] * d, k[2] * a + k[5] * b + k[8] * d]; const l = Math.hypot(a, b, d) || 1; a /= l; b /= l; d /= l; }
+    if (this.warp) [x, y, z] = this.warp([x, y, z]);
     this.pos.push(x, y, z); this.nor.push(a, b, d); this.uv.push(u, w); this.col.push(c.r, c.g, c.b); this.mat.push((q.l ?? 0) / 255, q.r ?? 0.8, q.m ?? 0, q.e ?? 0); return this.verts - 1;
   }
   tri(a: number, b: number, c: number) {
@@ -52,7 +53,7 @@ export class PB {
     const s = this.verts; let flip = 1;
     const nrm = (i: number, j: number): V3 => { const a = P[Math.min(nu, i + 1)][j], b = P[Math.max(0, i - 1)][j], c = P[i][Math.min(nv, j + 1)], d = P[i][Math.max(0, j - 1)]; const ux = a[0] - b[0], uy = a[1] - b[1], uz = a[2] - b[2], vx = c[0] - d[0], vy = c[1] - d[1], vz = c[2] - d[2]; const n: V3 = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]; const l = Math.hypot(...n) || 1; return [n[0] / l, n[1] / l, n[2] / l]; };
     if (out) { const i = nu >> 1, j = nv >> 1, n = nrm(i, j), o = out(P[i][j]); if (n[0] * o[0] + n[1] * o[1] + n[2] * o[2] < 0) flip = -1; }
-    for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const n = nrm(i, j), [a, b] = uvf(i / nu, j / nv); this.v(P[i][j], [n[0] * flip, n[1] * flip, n[2] * flip], a, b); }
+    for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { let n = nrm(i, j); if (out && !(n[0] || n[1] || n[2])) { const o = nz(out(P[i][j])); n = [o[0] * flip, o[1] * flip, o[2] * flip]; /* en los polos no hay tangente */ } const [a, b] = uvf(i / nu, j / nv); this.v(P[i][j], [n[0] * flip, n[1] * flip, n[2] * flip], a, b); }
     for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = s + i * (nv + 1) + j, b = a + nv + 1; this.tri(a, b, a + 1); this.tri(a + 1, b, b + 1); }
   }
   quad(a: V3, b: V3, c: V3, d: V3, us = 0.5) {
@@ -76,7 +77,7 @@ export class PB {
     for (let i = 0; i < n; i++) for (let j = 0; j < seg; j++) { const a = s + i * (seg + 1) + j, b = a + seg + 1; this.tri(a, b, a + 1); this.tri(a + 1, b, b + 1); }
     if (caps) for (const i of [0, n]) { const d = nz(sub(p[Math.min(n, i + 1)], p[Math.max(0, i - 1)])), k = i ? 1 : -1, m: V3 = [d[0] * k, d[1] * k, d[2] * k], c = this.v(p[i], m, 0, 0), o = s + i * (seg + 1); const e = this.verts; for (let j = 0; j <= seg; j++) { const q = (o + j) * 3, P = this.pos.a; this.rawCopy(P[q], P[q + 1], P[q + 2], m); } for (let j = 0; j < seg; j++) this.tri(c, e + j, e + j + 1); }
   }
-  private rawCopy(x: number, y: number, z: number, n: V3) { const o = this.mx; if (o) { const k = this.nm.elements, a = k[0] * n[0] + k[3] * n[1] + k[6] * n[2], b = k[1] * n[0] + k[4] * n[1] + k[7] * n[2], c = k[2] * n[0] + k[5] * n[1] + k[8] * n[2], l = Math.hypot(a, b, c) || 1; n = [a / l, b / l, c / l]; } this.mx = null; this.v([x, y, z], n, x * 0.4, z * 0.4 + y * 0.4); this.mx = o; }
+  private rawCopy(x: number, y: number, z: number, n: V3) { const o = this.mx; if (o) { const k = this.nm.elements, a = k[0] * n[0] + k[3] * n[1] + k[6] * n[2], b = k[1] * n[0] + k[4] * n[1] + k[7] * n[2], c = k[2] * n[0] + k[5] * n[1] + k[8] * n[2], l = Math.hypot(a, b, c) || 1; n = [a / l, b / l, c / l]; } const w = this.warp; this.mx = this.warp = null; this.v([x, y, z], n, x * 0.4, z * 0.4 + y * 0.4); this.mx = o; this.warp = w; }
   /** Perfil de revolución en torno a Y: [radio, y]. */
   lathe(c: V3, prof: [number, number][], seg = 12, sx = 1, sz = 1, uv = 0.5) {
     this.grid(seg, prof.length - 1, (u, v) => { const [r, y] = prof[Math.round(v * (prof.length - 1))], a = u * 6.28318; return [c[0] + Math.sin(a) * r * sx, c[1] + y, c[2] + Math.cos(a) * r * sz]; }, (u, v) => { const q = prof[Math.round(v * (prof.length - 1))]; return [u * Math.max(0.25, Math.round(Math.max(...prof.map(z => z[0])) * 6.28 * uv * 2) / 2), q[1] * uv]; }, p => [p[0] - c[0], 0.001, p[2] - c[2]]);
