@@ -9,12 +9,13 @@ export { fbm, vnoise } from '../core/ruido';
 /** Cómo se ve el suelo en cada clima: tono de la roca, la hierba y la arena, y altura desde la que hay nieve. */
 export interface Suelo { roca: V3; hierba: V3; arena: V3; nieve: number }
 const NORMAL: Suelo = { roca: [1, 1, 1], hierba: [1, 1, 1], arena: [1, 1, 1], nieve: 1e5 };
-export function terrainMaterial(far: boolean, su: Suelo = NORMAL) {
+/** Suelo de isla. Con `selva`, la roca es más oscura y la hierba y el musgo trepan por las laderas. */
+export function terrainMaterial(far: boolean, su: Suelo = NORMAL, selva = false) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.95, envMapIntensity: 1.25 });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, FOG_U(), { uMats: U.uMats, uTime: U.uTime, uRoca: { value: su.roca }, uHierba: { value: su.hierba }, uArena: { value: su.arena }, uNieve: { value: su.nieve } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP=(modelMatrix*vec4(position,1.)).xyz; vWN=normalize(mat3(modelMatrix)*normal);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray uMats; varying vec3 vWP; varying vec3 vWN; uniform float uTime,uNieve; uniform vec3 uRoca,uHierba,uArena;\n' + (far ? '#define FOG_FAR\n' : '') + GLSL_COMMON + GLSL_FOG)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray uMats; varying vec3 vWP; varying vec3 vWN; uniform float uTime,uNieve; uniform vec3 uRoca,uHierba,uArena;\n' + (far ? '#define FOG_FAR\n' : '') + (selva ? '#define SELVA\n' : '') + GLSL_COMMON + GLSL_FOG)
       .replace('#include <map_fragment>', /* glsl */`
         vec3 n=normalize(vWN); vec3 bw=pow(abs(n),vec3(4.)); bw/=bw.x+bw.y+bw.z; vec3 q=vWP;
         #define TRI(l,s) (texture(uMats,vec3(q.zy*s,l))*bw.x+texture(uMats,vec3(q.xz*s,l))*bw.y+texture(uMats,vec3(q.xy*s,l))*bw.z)
@@ -23,12 +24,16 @@ export function terrainMaterial(far: boolean, su: Suelo = NORMAL) {
         vec3 grass=mix(vec3(.075,.11,.025),vec3(.17,.17,.05),ns2)*(.45+fi.b*1.3); vec3 dirt=vec3(.22,.155,.095)*(.6+fi.b); vec3 sand=vec3(.52,.42,.28)*(.75+fi.b*.5);
         rock*=uRoca; dirt*=uRoca; grass*=uHierba; sand*=uArena;
         float sl=n.y+(ns2-.5)*.22; vec3 c=mix(rock,grass,smoothstep(.66,.84,sl)); c=mix(c,dirt,smoothstep(.62,.75,ns)*smoothstep(.7,.85,sl)*.75);
-        float sh=q.y+(ns2-.5)*2.2; c=mix(sand,c,smoothstep(2.2,3.6,sh)*(1.-0.)); c=mix(c,rock,smoothstep(.62,.45,n.y)); c=mix(c,vec3(.62,.68,.76)*(.8+fi.b*.4),smoothstep(uNieve,uNieve+7.,q.y+(ns-.5)*16.)*smoothstep(.5,.72,sl)); float wet=smoothstep(1.3,.35,q.y+(ns2-.5)*.5); c*=1.-wet*.45; c=mix(c,vec3(.05,.07,.045),smoothstep(-.5,-3.5,q.y)*.7);
+        float sh=q.y+(ns2-.5)*2.2; c=mix(sand,c,smoothstep(2.2,3.6,sh)*(1.-0.)); c=mix(c,rock,smoothstep(.62,.45,n.y));
+        #ifdef SELVA
+          float ver=fbm(q.xz*.11+q.y*.07),alto=smoothstep(3.,7.,q.y); vec3 musgo=mix(vec3(.035,.06,.014),vec3(.11,.135,.03),ns2)*(.35+fi.b*1.4); float pared=alto*smoothstep(.78,.5,n.y); c=mix(c,c*vec3(.46,.45,.42)*(.55+1.1*vn(vec2(q.x*.9+q.z*.7,q.y*.09))),pared); c=mix(c,musgo,alto*smoothstep(.12,.55,n.y+(ver-.42)*1.9)*.94); c*=1.-.4*pared*smoothstep(.55,.75,vn(vec2((q.x+q.z)*.55,q.y*.05+ns*4.)));
+        #endif
+        c=mix(c,vec3(.62,.68,.76)*(.8+fi.b*.4),smoothstep(uNieve,uNieve+7.,q.y+(ns-.5)*16.)*smoothstep(.5,.72,sl)); float wet=smoothstep(1.3,.35,q.y+(ns2-.5)*.5); c*=1.-wet*.45; c=mix(c,vec3(.05,.07,.045),smoothstep(-.5,-3.5,q.y)*.7);
         diffuseColor.rgb=c; float rgh=mix(.95,.35,wet); vec2 dn=(rk.xy*2.-1.)*mix(1.4,.5,smoothstep(.6,.85,n.y))+(fi.xy*2.-1.)*.6;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=rgh;')
       .replace('#include <normal_fragment_maps>', 'vec3 tx=normalize(cross(n,vec3(.0,.3,1.))),ty=cross(tx,n); normal=normalize((viewMatrix*vec4(normalize(n+tx*dn.x*.9+ty*dn.y*.9),0.)).xyz);')
       .replace('#include <fog_fragment>', 'gl_FragColor.rgb=applyFog(gl_FragColor.rgb,vWP);');
-  }; m.customProgramCacheKey = () => 'terreno' + far; return m;
+  }; m.customProgramCacheKey = () => 'terreno' + far + selva; return m;
 }
 export function heightMesh(w: number, n: number, f: (x: number, z: number) => number, warp = 1): THREE.BufferGeometry {
   const p = new Float32Array((n + 1) ** 2 * 3), idx: number[] = []; let k = 0; const g = (i: number) => { const u = (i / n) * 2 - 1; return Math.sign(u) * Math.abs(u) ** warp * w / 2; };
@@ -71,8 +76,8 @@ export function plant(parent: THREE.Object3D, spots: { x: number; y: number; z: 
   const G = treeGeos(), m = (mats['f' + far] ??= foliageMat(far)); const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   for (let k = 0; k < 4; k++) { const L = spots.filter(s => s.k === k); if (!L.length) continue; const im = new THREE.InstancedMesh(G[k], m, L.length); L.forEach((s, i) => { q.setFromEuler(e.set((hsh(i, 3) - 0.5) * 0.12, hsh(i, 7) * 6.28, (hsh(i, 11) - 0.5) * 0.12)); im.setMatrixAt(i, M.compose(new THREE.Vector3(s.x, s.y, s.z), q, new THREE.Vector3(s.s, s.s * (0.85 + hsh(i, 5) * 0.4), s.s))); }); im.castShadow = !far; im.receiveShadow = true; im.computeBoundingSphere(); parent.add(im); }
 }
-export function scatter(f: (x: number, z: number) => number, R: number, n: number, seed: number, kinds: number[], ok: (x: number, z: number, y: number) => boolean = () => true) {
-  const r = rng(seed), out: Parameters<typeof plant>[1] = []; for (let t = 0; t < n * 5 && out.length < n; t++) { const x = (r() * 2 - 1) * R, z = (r() * 2 - 1) * R, y = f(x, z); if (y < 3 || !ok(x, z, y)) continue; const s = Math.hypot(f(x + 1.5, z) - y, f(x, z + 1.5) - y) / 1.5; if (s > 0.75 || fbm(x * 0.03 + seed, z * 0.03) < 0.4) continue; const k = kinds[Math.floor(r() * kinds.length)]; out.push({ x, y: y - 0.15, z, k, s: (k === 3 ? 0.9 : 0.8) + r() * 0.6 }); } return out;
+export function scatter(f: (x: number, z: number) => number, R: number, n: number, seed: number, kinds: number[], ok: (x: number, z: number, y: number) => boolean = () => true, /** Monte cerrado: sin claros y también en cuestas. */ denso = false) {
+  const r = rng(seed), out: Parameters<typeof plant>[1] = []; for (let t = 0; t < n * 5 && out.length < n; t++) { const x = (r() * 2 - 1) * R, z = (r() * 2 - 1) * R, y = f(x, z); if (y < 3 || !ok(x, z, y)) continue; const s = Math.hypot(f(x + 1.5, z) - y, f(x, z + 1.5) - y) / 1.5; if (s > (denso ? 1.5 : 0.75) || fbm(x * 0.03 + seed, z * 0.03) < (denso ? 0.3 : 0.4)) continue; const k = kinds[Math.floor(r() * kinds.length)]; out.push({ x, y: y - 0.15, z, k, s: (k === 3 ? 0.9 : 0.8) + r() * 0.6 }); } return out;
 }
 
 // ---------- casas y construcciones ----------

@@ -91,6 +91,21 @@ void shipAnim(inout vec3 P,inout vec3 N){
   else if(rig==10){ int q=int(aRig.w+.5); P.z-=gunAt(q/16).x*1.5; mat3 m=ry(uTur[q%16]); P=aRig.xyz+m*(P-aRig.xyz); N=m*N; }
   else if(rig==11){ mat3 m=rx(uRot); P=aRig.xyz+m*(P-aRig.xyz); N=m*N; }
   else if(rig==12){ mat3 m=rz(uRot*2.3*aRig.w); P=aRig.xyz+m*(P-aRig.xyz); N=m*N; }
+  // Gente y animales de tierra: gestos sobre un gozne (aRig.xyz). w lleva el rumbo en 64 pasos y, en los decimales, a qué compás va cada uno.
+  else if(rig>12){ float f=fract(aRig.w)*6.28318;
+#ifdef USE_INSTANCING
+    f+=float(gl_InstanceID)*2.4;
+#endif
+    float q=floor(aRig.w)*.09817477, a=0.; mat3 m; vec3 off=vec3(0.);
+    if(rig==13) m=rx(sin(uTime*5.4+f)*.52); // paso
+    else if(rig==14){ a=fract(uTime*.14+f*.159); m=rx(-1.05*smoothstep(0.,.1,a)*(1.-smoothstep(.26,.38,a))); } // trago
+    else if(rig==15){ off.y=abs(sin(uTime*4.6+f))*.15; m=ry(sin(uTime*2.3+f)*.6)*rz(sin(uTime*4.6+f)*.07); } // baile
+    else if(rig==16){ a=fract(uTime*.55+f*.159); m=rx(.95*smoothstep(0.,.08,a)*(1.-smoothstep(.2,.3,a))+.6*smoothstep(.36,.42,a)*(1.-smoothstep(.5,.6,a))); } // picotea
+    else if(rig==17) m=ry(sin(uTime*5.+f)*.4); // menea la cola
+    else if(rig==18) m=rz(sin(uTime*.9+f)*.09)*rx(sin(uTime*.63+f)*.07); // borracho
+    else if(rig==19) m=rx(-1.1*abs(sin(uTime*3.2+f))); // golpea
+    else m=rz(sin(uTime*4.2+f)*.32)*rx(sin(uTime*2.1+f)*.1); // saluda
+    m=ry(q)*m*ry(-q); P=aRig.xyz+m*(P-aRig.xyz)+off; N=m*N; }
   vLoc=P; int mi=int(aInf.w+.5); if(mi>0){ mat4 mm=uMast[mi-1]; P=(mm*vec4(P,1.)).xyz; N=mat3(mm)*N; }
   vSolid=(mi==0&&rig==0)?1.:0.;
   float o=aInf.x; if(o>=0.&&uBuild<1.){ const float W=.055; float t=clamp((uBuild*(1.+W)-o)/W,0.,1.); if(t<=0.){ P=vec3(0.,-400.,0.); } else {

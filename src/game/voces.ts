@@ -4,7 +4,7 @@ export const TOPE = 24, TOPE_CLASE = 8;
 /** Segundos mínimos entre dos sonidos iguales, y lo que se añade por cada uno que ya está sonando. */
 const HUECO = 0.028, APRIETO = 0.009;
 /** Segundos que ocupa cada sonido. */
-export const DURA: Record<string, number> = { canon: 1.2, explosion: 1.95, virote: 0.25, lanza: 0.4, fuego: 0.9, piedra: 0.25, madera: 0.2, crujido: 0.6, palo: 2.15, hundir: 3, chapuzon: 1.25, remo: 0.75, martillo: 0.15, hierro: 0.7, moneda: 0.45, botin: 0.7, comprar: 0.7, no: 0.25, mover: 0.15, campana: 2.3, cuerno: 1.8, listo: 1, trueno: 2.8, llamarada: 1.8, viento: 2.9, misil: 1.6, arpon: 0.8, cadena: 0.65, pinza: 0.25, gemido: 3.5, grito: 1.7, cohete: 1 };
+export const DURA: Record<string, number> = { canon: 1.2, explosion: 1.95, virote: 0.25, lanza: 0.4, fuego: 0.9, piedra: 0.25, madera: 0.2, crujido: 0.6, palo: 2.15, hundir: 3, chapuzon: 1.25, remo: 0.75, martillo: 0.15, hierro: 0.7, moneda: 0.45, botin: 0.7, comprar: 0.7, no: 0.25, mover: 0.15, campana: 2.3, cuerno: 1.8, listo: 1, trueno: 2.8, llamarada: 1.8, viento: 2.9, misil: 1.6, arpon: 0.8, cadena: 0.65, pinza: 0.25, gemido: 3.5, grito: 1.7, cohete: 1, jarana: 1.9, brindis: 1.05, gallina: 1, gallo: 1.5, cerdo: 0.75 };
 /** `corta` lo apaga antes de tiempo; `fin` es cuando ya se puede soltar. */
 export interface Voz { k: string; g: number; t0: number; fin: number; corta: ((t: number) => void) | null; suelta: () => void }
 
