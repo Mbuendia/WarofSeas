@@ -3,7 +3,7 @@ import { LAST, MARKETS, MASTERS_ISLAND, OWN, PIRATE_ISLAND, SHIPS, TORTUGA } fro
 import { APART, EMERALD, appeared, canHaunt, claim, crowned, endured, hunting, isNew, redeemable, tickOmen } from '../src/core/esmeralda';
 import { matSpots, missing, quest } from '../src/core/guia';
 import { hullOf, newSave, parseSave, powerOf, prestige, recipeBlock, stats, buyRecipe, type Save } from '../src/core/state';
-import { Archipelago } from '../src/world/terrain';
+import { Mundo } from '../src/core/islas';
 
 const seasoned = (): Save => { const s = newSave(); s.faction = 'noruega'; s.ship = 6; s.weapon = 6; s.stats.sunk = 40; s.stats.time = 4000; return s; };
 describe('Esmeralda Negra', () => {
@@ -25,7 +25,7 @@ describe('Esmeralda Negra', () => {
   });
   it('sus arpones pegan más que los lanzadores de los demás', () => { const s = seasoned(), p = (id: string) => { const i = SHIPS.findIndex(x => x.id === id); s.recipes = [i]; s.fleet = [i]; s.hull = i; return powerOf(s, stats(s)); }; expect(p('esmeralda')).toBeGreaterThan(p('submarino')); expect(p('esmeralda')).toBeGreaterThan(p('lanzamisiles')); expect(OWN.arpon.n).toBe(6); });
   it('la Isla de la Tortuga está en mar abierto', () => {
-    for (let a = -26; a <= 26; a++) for (let b = -26; b <= 26; b++) { const c = Archipelago.prototype.cell.call({ memo: new Map(), tpl: Array(8).fill({ r: 165 }), avoid: [] }, a, b); if (c) expect(Math.hypot(c.x - TORTUGA.x, c.z - TORTUGA.z)).toBeGreaterThan(TORTUGA.r + 260); }
+    for (const m of [new Mundo(1), new Mundo(2024), new Mundo(987654321)]) for (let a = -26; a <= 26; a++) for (let b = -26; b <= 26; b++) { const c = m.cell(a, b); if (c) expect(Math.hypot(c.x - TORTUGA.x, c.z - TORTUGA.z)).toBeGreaterThan(TORTUGA.r + 260); }
     for (const o of [PIRATE_ISLAND, MASTERS_ISLAND, ...MARKETS]) expect(Math.hypot(o.x - TORTUGA.x, o.z - TORTUGA.z)).toBeGreaterThan(900);
   });
   it('una partida de antes entra limpia', () => { const { omen, ...old } = newSave(); void omen; expect(parseSave(JSON.stringify(old))!.omen).toEqual({ wait: -1, seen: [], spots: [] }); expect(parseSave(JSON.stringify({ ...old, omen: { wait: 'x', seen: [[1], 'a', [1, 2]], spots: 3 } }))!.omen).toEqual({ wait: -1, seen: [[1, 2]], spots: [] }); });

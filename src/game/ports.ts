@@ -7,7 +7,7 @@ import { P } from './fx';
 import type { Game } from './game';
 import type { Vessel } from './vessel';
 import { Outpost, findSite, isleOf } from '../world/outpost';
-import type { Cell } from '../world/terrain';
+import type { Cell } from '../world/islas';
 
 const R = Math.random, q = { x: 0, z: 0 }, v = new THREE.Vector3();
 /** Casas que se han ganado con las mejoras de ese oficio. */
@@ -22,7 +22,7 @@ export class Ports {
   private levels(k: PortKind) { return UPGRADES.reduce((n, u) => n + (u.station === k ? this.g.save.up[u.id] : 0), 0); }
   private len(cls: number) { return clamp(dims(cls).L + 18, 42, 128); }
   /** Levanta en la escena los puertos de la partida guardada. */
-  load() { const g = this.g, s = g.save; this.list.forEach(o => o.dispose()); this.list = []; s.ports = s.ports.filter(p => { const c = isleOf(g.arch, p); if (!c) return false; const o = new Outpost(p, c, g.arch, s.faction ?? 'noruega', this.len(hullOf(s)), tierOf(this.levels(p.k))); this.list.push(o); g.scene.add(o.root); o.root.updateMatrixWorld(true); return true; }); if (s.port >= s.ports.length) s.port = -1; }
+  load() { const g = this.g, s = g.save; g.pruebas?.funda(); this.list.forEach(o => o.dispose()); this.list = []; s.ports = s.ports.filter(p => { const c = isleOf(g.arch, p); if (!c) return false; const o = new Outpost(p, c, g.arch, s.faction ?? 'noruega', this.len(hullOf(s)), tierOf(this.levels(p.k))); this.list.push(o); g.scene.add(o.root); o.root.updateMatrixWorld(true); return true; }); if (s.port >= s.ports.length) s.port = -1; }
   /** De coordenadas del muelle a coordenadas del mundo. */
   out(p: THREE.Vector3) { const a = this.at; if (a) { a.world(p.x, p.z, q); p.x = q.x; p.z = q.z; } return p; }
   stack(p: THREE.Vector3) { const a = this.at; return a ? this.out(p.set(...a.stack)) : p.set(...this.g.harbor.stack); }
