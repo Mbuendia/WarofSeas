@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LAST, MARKETS, SHIPS, WEAPONS, ZONES, knots, zoneAt } from '../src/core/config';
 import { matSpots, missing, quest } from '../src/core/guia';
 import { buyMat, buyRecipe, buyShip, hullOf, matCost, newSave, notice, owns, parseSave, pickHull, prestige, recipeBlock, revealed, shipCost, stats, weaponOf } from '../src/core/state';
-import { cellSpot } from '../src/world/terrain';
+import { cellSpot } from '../src/core/islas';
 
 describe('astillero libre', () => {
   it('se puede saltar barcos con oro ahorrado y comprar después los saltados', () => {
