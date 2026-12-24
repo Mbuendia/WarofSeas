@@ -80,6 +80,8 @@ npm run build    # genera dist/index.html, que se abre con doble clic, y las can
 
 Con `http://localhost:5199/?dev`, la tecla O da oro y `G.bot.on = true` en la consola activa un piloto automático que juega solo.
 
+Hay un modo de pruebas con una partida aparte y todo desbloqueado, que se abre desde la portada con una combinación que no está escrita aquí: el código solo guarda su huella (`src/ui/llave.ts`). La partida normal no se toca. Está en `src/core/pruebas.ts` y `src/game/pruebas.ts`; un barco, material o mar nuevo entra solo.
+
 | Carpeta | Contenido | Al pasar a Unity |
 |---|---|---|
 | `src/core` | Barcos, armas, mejoras, puertos, mares, bandos y fórmulas | Se traduce casi línea a línea a C# y ScriptableObjects |
