@@ -3,7 +3,7 @@ import { LAST, LORDS, MATS, SHIPS, UPGRADES, WEAPONS, ZONES } from './config';
 import { EMERALD, crowned, freshOmen, hunting } from './esmeralda';
 import { load, loadReal, newSave, stored, topLevel, type Save } from './state';
 
-// Modo de pruebas (?pruebas): una partida aparte con todo desbloqueado. La de verdad no se toca.
+// Modo de pruebas: una partida aparte con todo desbloqueado. La de verdad no se toca.
 /** Oro de sobra para comprarlo todo desde cero. */
 export const ORO = 1e21;
 export type Mejoras = 'maximo' | 'mitad' | 'cero';

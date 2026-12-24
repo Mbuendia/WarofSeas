@@ -79,7 +79,7 @@ npm run build    # genera dist/index.html, que se abre con doble clic, y las can
 
 Con `http://localhost:5199/?dev`, la tecla O da oro y `G.bot.on = true` en la consola activa un piloto automático que juega solo.
 
-Con `?pruebas` en la dirección se abre una partida aparte con todo desbloqueado. El botón «Pruebas» (o la tecla P) lleva a cualquier mar o isla, hace salir a los jefes y cambia mejoras, bandera y hora. La partida normal no se toca y «Salir a mi partida» vuelve a ella. Está en `src/core/pruebas.ts` y `src/game/pruebas.ts`; un barco, material o mar nuevo entra solo.
+Hay un modo de pruebas con una partida aparte y todo desbloqueado, que se abre desde la portada con una combinación que no está escrita aquí: el código solo guarda su huella (`src/ui/llave.ts`). La partida normal no se toca. Está en `src/core/pruebas.ts` y `src/game/pruebas.ts`; un barco, material o mar nuevo entra solo.
 
 | Carpeta | Contenido | Al pasar a Unity |
 |---|---|---|

@@ -5,7 +5,7 @@ import { completa, mejora, mejoras, ponTrato, trato } from '../src/core/pruebas'
 import { PRUEBAS, farthest, newSave, owns, parseSave, topLevel, upgradeBlock } from '../src/core/state';
 
 describe('modo de pruebas', () => {
-  it('solo se enciende desde la dirección', () => expect(PRUEBAS).toBe(false));
+  it('apagado mientras no se abra', () => expect(PRUEBAS).toBe(false));
   it('la partida completa lo tiene todo, conserva bandera y ajustes, y se guarda y se lee igual', () => {
     const mine = newSave(); mine.faction = 'aragon'; mine.settings.quality = 0; mine.gold = 7; const copy = JSON.stringify(mine), s = completa(mine);
     expect(JSON.stringify(mine)).toBe(copy); expect(s.faction).toBe('aragon'); expect(s.settings.quality).toBe(0); SHIPS.forEach((_, i) => expect(owns(s, i)).toBe(true)); expect(s.recipes.length).toBe(SHIPS.length - LAST - 1);

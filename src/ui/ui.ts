@@ -2,7 +2,7 @@ import { charla } from './tortuga';
 import { SELLO } from './icons';
 import { Vector3 } from 'three';
 import { FACTIONS, LAST, MALDICIONES, OWN, PLAYABLE, PORTS, isPort, zoneAt, type PortKind, SHIPS, STATIONS, ULTS, ULT_SHIP, UPGRADES, WEAPONS, ZONES, type FactionId, type MatId, type Station, type UpgradeId } from '../core/config';
-import { extraBlock, extraCost, extraOf, fmt, gunsOf, hullOf, parseSave, recipeBlock, portCost, notice, owns, revealed, shipBlock, shipCost, upgradeBlock, weaponOf, upgradeCost, weaponBlock, weaponCost, levelCap, type Block, type Save } from '../core/state';
+import { abrePruebas, extraBlock, extraCost, extraOf, fmt, gunsOf, hullOf, parseSave, recipeBlock, portCost, notice, owns, revealed, shipBlock, shipCost, upgradeBlock, weaponOf, upgradeCost, weaponBlock, weaponCost, levelCap, type Block, type Save } from '../core/state';
 import type { Game, Mode } from '../game/game';
 import { ICON, shield, shipSvg } from './icons';
 import { Hud } from './hud';
@@ -18,6 +18,7 @@ import { clamp } from '../render/shared';
 import { Touch } from './touch';
 import { Armas } from './armas';
 import { hojaPruebas } from './pruebas';
+import { escucha } from './llave';
 
 const KEY: Record<string, [string, string]> = { mover: ['W A S D', 'L'], camara: ['Ratón', 'R'], fuego: ['Clic izq.', 'RT'], apuntar: ['Clic der.', 'LT'], impulso: ['Espacio', 'X'], usar: ['E', 'A'], puerto: ['R', 'Y'], pausa: ['Esc', 'Start'], rumbo: ['Q', 'RB'], ok: ['Intro', 'A'], tabs: ['Tab', 'LB RB'], ulti: ['F', 'LB'], ulti2: ['X', 'Cruceta abajo'], mapa: ['M', 'Select'], inmersion: ['C', 'R3'], dano: ['G', ''], solas: ['T', ''] };
 const $ = <T extends Element = HTMLElement>(s: string, r: ParentNode = document) => r.querySelector(s) as T;
@@ -44,6 +45,7 @@ export class Ui {
       const F = new Map<number, [number, number]>(), gap = () => { const [a, b] = [...F.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); }; g.canvas.addEventListener('pointerdown', e => { if (g.mode === 'galeria') { F.set(e.pointerId, [e.clientX, e.clientY]); g.canvas.setPointerCapture(e.pointerId); } });
       g.canvas.addEventListener('pointermove', e => { const p = F.get(e.pointerId); if (!p || g.mode !== 'galeria') return; const G = g.gallery; if (F.size === 2) { const a = gap(); p[0] = e.clientX; p[1] = e.clientY; G.zoom = clamp((G.zoom * a) / Math.max(20, gap()), 0.28, 2.2); return; } if (F.size === 1) { G.yaw -= (e.clientX - p[0]) * 0.006; G.pitch = clamp(G.pitch + (e.clientY - p[1]) * 0.004, -0.02, 1.2); } p[0] = e.clientX; p[1] = e.clientY; }); for (const k of ['pointerup', 'pointercancel'] as const) addEventListener(k, e => F.delete(e.pointerId)); }
     if (g.pruebas) { document.body.classList.add('pruebas'); document.title += ' (pruebas)'; addEventListener('keydown', e => { if (e.code === 'KeyP' && !e.repeat) this.act('pruebas', ''); }); }
+    else escucha(() => g.mode === 'titulo' && !g.busy && !this.pause && !this.over, () => { if (g.save.faction) g.persist(); if (abrePruebas(true)) { g.audio.play('listo'); this.toast('Se abre la bodega secreta'); setTimeout(() => location.reload(), 700); } });
     this.armas = new Armas($('#p-armas'), g, (t, k) => this.toast(t, k));
     this.dps = [new Dps($<HTMLCanvasElement>('#dcan'), true), new Dps($<HTMLCanvasElement>('#dcan2'), false)];
     for (const k of ['pointerdown', 'pointerup'] as const) addEventListener(k, () => g.audio.start()); /* iOS solo deja sonar al levantar el dedo */ addEventListener('keydown', () => g.audio.start()); const tact = () => document.body.classList.toggle('tactil', g.input.device === 'touch'); tact(); g.input.onDevice = () => { tact(); this.touch.release(); this.last = ''; this.hints(); if (this.pause) this.drawPause(); if (g.mode === 'puerto') this.drawFoot(); if (g.mode === 'titulo') this.drawTitle(); };
@@ -132,7 +134,7 @@ export class Ui {
       case 'fundar': if (g.settle(v as PortKind)) { this.over = ''; document.body.classList.remove('hoja'); $('#p-fundar').classList.remove('on'); this.freeze(); } else this.toast('Te falta oro para fundar aquí', 'aviso'); break;
       case 'ir': if (g.mode === 'puerto' && g.travel(+v)) this.show(''); break;
       case 'pruebas': if (this.over === 'pruebas') { this.show(''); break; } if (this.pause) this.setPause(false); if (this.over) this.show(''); g.input.unlock(); this.show('pruebas'); break; case 'prajuste': g.pruebas!.ajusta(v); g.audio.play('mover'); this.drawTest(); this.refocus('prajuste', v); break;
-      case 'prir': g.pruebas!.ir(v); this.show(''); break; case 'prjefe': g.pruebas!.provoca(v); this.show(''); break; case 'prtodo': g.pruebas!.todo(); this.show(''); break; case 'prcarga': g.pruebas!.carga(); this.toast('Definitivas listas'); this.show(''); break; case 'proro': g.pruebas!.oro(); this.toast('Bolsa llena'); this.show(''); break; case 'prsalir': if (s.faction) g.persist(); location.href = location.pathname; break;
+      case 'prir': g.pruebas!.ir(v); this.show(''); break; case 'prjefe': g.pruebas!.provoca(v); this.show(''); break; case 'prtodo': g.pruebas!.todo(); this.show(''); break; case 'prcarga': g.pruebas!.carga(); this.toast('Definitivas listas'); this.show(''); break; case 'proro': g.pruebas!.oro(); this.toast('Bolsa llena'); this.show(''); break; case 'prsalir': if (s.faction) g.persist(); abrePruebas(false); location.reload(); break;
       case 'pausa': this.setPause(true); break; case 'exportar': this.saveCopy(); break; case 'importar': if (this.copy) { const c = this.copy; this.setPause(false); g.adopt(c); this.toast('Partida cargada'); } else $<HTMLInputElement>('#copia').click(); break;
       case 'galeria': if (this.pause) this.setPause(false); g.gallery.open(s.faction ? hullOf(s) : Math.min(2, s.known), s.faction ?? this.faction); break; case 'gbarco': g.gallery.show(+v); this.drawGallery2(+v); break; case 'gbando': g.gallery.show(g.gallery.spec.cls, v as FactionId, g.gallery.spec.weapon, false); this.drawGallery2(); break; case 'garma': g.gallery.show(g.gallery.spec.cls, g.gallery.spec.faction, clamp(g.gallery.spec.weapon + +v, 0, bestWeapon(g.gallery.spec.cls)), false); this.drawGallery2(); break;
       case 'gnav': g.gallery.sail = !g.gallery.sail; this.drawGallery(); break; case 'gmonta': g.gallery.rebuild(); break; case 'gfuego': g.gallery.fire(); break; case 'ghunde': g.gallery.sink(); break; case 'gsalir': g.gallery.close(); break;

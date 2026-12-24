@@ -239,8 +239,11 @@ function parseRig(x: unknown): Record<number, Piece[]> {
   for (let i = 0; i < SHIPS.length; i++) { const L = (x as Record<number, unknown>)[i]; if (!Array.isArray(L)) continue; out[i] = (L as Partial<Piece>[]).filter(p => p && PIECES.some(k => k.id === p.k) && [p.x, p.z, p.a, p.d].every(Number.isFinite)).slice(0, 126).map(p => ({ k: p.k!, x: p.x!, z: p.z!, a: ((Math.round(p.a!) % 24) + 24) % 24, d: Math.min(2, Math.max(0, Math.round(p.d!))) })); }
   return out;
 }
-/** Modo de pruebas (?pruebas en la dirección): se juega con otra partida y la de verdad ni se abre para escribir. */
-export const PRUEBAS = typeof location !== 'undefined' && new URLSearchParams(location.search).has('pruebas');
+const ABIERTO = 'mareas-de-hierro/abierto';
+/** Modo de pruebas, abierto con una combinación secreta (ui/llave.ts): se juega con otra partida y la de verdad ni se abre para escribir. Dura hasta salir o cerrar la pestaña. */
+export const PRUEBAS = (() => { try { return sessionStorage.getItem(ABIERTO) === '1'; } catch { return false; } })();
+/** Entra o sale del modo de pruebas; vale al recargar. Devuelve si se ha podido apuntar. */
+export function abrePruebas(si: boolean): boolean { try { if (si) sessionStorage.setItem(ABIERTO, '1'); else sessionStorage.removeItem(ABIERTO); return true; } catch { return false; } }
 const REAL = 'mareas-de-hierro/1', KEY = PRUEBAS ? 'mareas-de-hierro/pruebas' : REAL;
 /** Lee una partida guardada o una copia. Lo que falte o no tenga sentido se queda como en una partida nueva; null si no es una partida. */
 export function parseSave(text: string | null): Save | null {
