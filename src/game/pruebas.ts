@@ -2,7 +2,7 @@ import { LORDS, MARKETS, MASTERS_ISLAND, PIRATE_ISLAND, PLAYABLE, PORTS, TORTUGA
 import { ORO, completa, mejora, mejoras, ponTrato, trato, type Mejoras, type Trato } from '../core/pruebas';
 import { stored, type PortSave } from '../core/state';
 import { findSite } from '../world/outpost';
-import type { Cell } from '../world/terrain';
+import type { Cell } from '../core/islas';
 import type { Game } from './game';
 
 /** Punto de la mar y rumbo con el que apareces. */

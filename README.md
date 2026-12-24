@@ -16,6 +16,7 @@ Se juega en el ordenador y en el móvil, en horizontal. Es el prototipo de un ju
 - **Cinco rangos** (común, raro, épico, legendario y mítico) para todos los barcos y recetas.
 - **Isla de los Maestros.** Desembarcas y llamas a las casas: cada maestro guarda una receta y pide algo a cambio.
 - **Señores del mar.** Al hundir barcos en ciertos mares sale su jefe, que suelta parte del material con el que se construyen los barcos de receta.
+- **Islas distintas en cada partida.** Volcanes con cráter, atolones, bahías en media luna, sierras, mesetas, farallones y cayos, con el clima de cada mar: pinos, palmeras, tierra seca, ceniza o nieve. Algunas tienen pueblo, faro o ruinas, y se puede entrar en sus calas. Las islas de los materiales y los barcos están siempre en el mismo sitio.
 - **Islas de comercio.** El cedro, el azufre, la seda y el acero se compran atracando en cuatro islas con mercado.
 - **Guía de materiales.** Al elegir una receta que aún no puedes armar, la carta tiñe los mares y rodea las islas donde está lo que falta, y la brújula lo marca con una gema.
 - **Velocidad en nudos**, en alta mar y al comparar barcos.
@@ -73,7 +74,7 @@ Hace falta un navegador con WebGL2. La partida se guarda sola en el navegador. E
 npm install
 npm run dev      # http://127.0.0.1:5199
 npm run check    # tipos
-npm run test     # economía, flotación, cámara, música, canciones, batallas, armamento, recetas y astillero
+npm run test     # economía, flotación, cámara, música, canciones, batallas, armamento, recetas, astillero e islas
 npm run build    # genera dist/index.html, que se abre con doble clic, y las canciones en dist/musica
 ```
 

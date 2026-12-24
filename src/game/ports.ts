@@ -7,7 +7,7 @@ import { P } from './fx';
 import type { Game } from './game';
 import type { Vessel } from './vessel';
 import { Outpost, findSite, isleOf } from '../world/outpost';
-import type { Cell } from '../world/terrain';
+import type { Cell } from '../world/islas';
 
 const R = Math.random, q = { x: 0, z: 0 }, v = new THREE.Vector3();
 /** Casas que se han ganado con las mejoras de ese oficio. */

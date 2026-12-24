@@ -15,7 +15,7 @@ import { Personaje, figura } from '../ships/personaje';
 import { fill, rigOf } from '../ships/rig';
 import { FAROL, SLIP_X, PIER_X, PIER_Z, buildHarbor, homeH, scaffold, slipY, type Harbor } from '../world/harbor';
 import { buildPirate, pirateH, type PirateIsle } from '../world/pirate';
-import { Archipelago, type Isle } from '../world/terrain';
+import { Archipelago, type Isle } from '../world/islas';
 import { Audio2 } from './audio';
 import { Debris, Fx, Gulls, P, Shots, ballistic, type Bullet } from './fx';
 import { Input, coarse } from './input';
@@ -71,7 +71,7 @@ export class Game {
   /** Carga por pasos para que la pantalla de inicio respire. */
   *boot(): Generator<string> {
     yield 'Levantando el puerto'; this.harbor = buildHarbor(); this.scene.add(this.harbor.root);
-    yield 'Sembrando islas'; this.arch = new Archipelago([{ x: 0, z: -60, r: 520 }, { x: PIRATE_ISLAND.x, z: PIRATE_ISLAND.z, r: 560 }, { x: MASTERS_ISLAND.x, z: MASTERS_ISLAND.z, r: 330 }, { x: TORTUGA.x, z: TORTUGA.z, r: 400 }]); this.scene.add(this.arch.root); for (let i = 0; i < 40; i++) this.arch.update(0, 0); this.ports.load(); this.mercado.load(); if (this.ports.at) this.goArch(); this.see(0, -40, 520); for (const o of this.ports.list) this.see(o.p.x, o.p.z, 420);
+    yield 'Sembrando islas'; this.arch = new Archipelago(); this.scene.add(this.arch.root); this.isles(); this.goArch(); this.see(0, -40, 520); for (const o of this.ports.list) this.see(o.p.x, o.p.z, 420);
     yield 'Tallando la calavera'; this.pirate = buildPirate(); this.scene.add(this.pirate.root);
     yield 'Avisando a los maestros'; this.villa.build(); this.tor.build();
     yield 'Aparejando los barcos'; this.fx = new Fx(); this.debris = new Debris(this.fx, this.water); this.shots = new Shots(this.fx); this.gulls = new Gulls(); this.scene.add(this.fx.mesh, this.debris.root, this.shots.root, this.gulls.mesh, ...this.ult.spouts.map(s => s.m), this.mal.pool, this.mal.root, this.esp.root, this.esme.root);
@@ -103,8 +103,10 @@ export class Game {
   // ---------- puerto ----------
   private moorL(cls: number) { const d = dims(cls); return v1.set(PIER_X + d.B / 2 + 1.1, 0, d.L / 2 + 9); }
   private moorAt(cls: number) { return this.ports.out(this.moorL(cls)); }
+  /** Pone el archipiélago de esta partida, con sus puertos y sus mercados. */
+  private isles() { this.arch.sail(this.save.world, this.save.kept); this.ports.load(); this.mercado.load(); }
   /** Trae las islas de alrededor del puerto en el que estás. */
-  private goArch() { const o = this.ports.dock(this.save.port); for (let i = 0; i < 40; i++) this.arch.update(o.x, o.z); }
+  private goArch() { const o = this.ports.dock(this.save.port); this.arch.fill(o.x, o.z); }
   /** Amarrado: el barco sigue flotando de verdad, sujeto por los cabos. */
   moor(snap = false) { const p = this.player, c = this.moorAt(p.spec.cls), b = p.body; if (snap) { const y = this.ports.yaw; b.place(c.x + Math.sin(y) * b.com.z, c.z + Math.cos(y) * b.com.z, y); } this.cruise = false; p.furl = 0.12; p.row = 0; p.steer = 0; p.view.u.uFrom.value.copy(p.local(this.ports.stack(v0))).setY(1); }
   private moorStep(dt: number) { const b = this.player.body, c = this.moorAt(this.player.spec.cls), k = 0.55, Y = this.ports.yaw, dx = c.x + Math.sin(Y) * b.com.z - b.pos.x, dz = c.z + Math.cos(Y) * b.com.z - b.pos.z, m = Math.min(1, 9 / (Math.hypot(dx, dz) + 0.01)); b.vel.x += (dx * m * k - b.vel.x * 1.15) * dt; b.vel.z += (dz * m * k - b.vel.z * 1.15) * dt; b.w.y += (-wrapPi(b.yaw - Y) * 0.6 - b.w.y * 1.4) * dt; b.thrust = 0; }
@@ -172,7 +174,7 @@ export class Game {
   depart(z: number, at?: Sitio) {
     if ((this.mode !== 'puerto' && !at) || this.busy) return; const far = z > 0 || !!at; const p = this.player; this.trip = { gold: 0, sunk: 0, t: 0 }; this.save.stats.trips++; this.stamina = 1; this.fit = null; p.view.u.uBuild.value = 1; p.view.repair(); this.spawnT = 0; this.lastCombat = 99; this.aim.lock = null; this.news = false; this.meter.reset(); this.ult.prepare(); this.esp.reset(); this.toll.clear(); this.met.clear();
     const go = () => { this.zone = at ? zoneAt(at.x, at.z) : z || this.ports.zone; const fresh = this.reach(this.zone); this.yaw = p.body.yaw; this.pitch = 0.15; this.setMode('mar'); this.ui.zone(ZONES[this.zone].name, fresh ? 'Mar nuevo en tus cartas' : far ? `Mar ${this.zone + 1} de ${ZONES.length}` : 'Tu puerto queda a popa'); if (far) this.clearSea(); this.seed(far); }; this.audio.play('campana'); this.prewarm(at ? zoneAt(at.x, at.z) : z);
-    if (!far) { this.startCam(); go(); } else this.fade(() => { const a = at?.a ?? Math.atan2(PIRATE_ISLAND.x, PIRATE_ISLAND.z), d = ZONES[z].from + 70; let x = at?.x ?? Math.sin(a) * d, zz = at?.z ?? Math.cos(a) * d; for (let i = 0; i < 30 && !at && this.blocked(x, zz, 60); i++) { x += 40; } for (let i = 0; i < 30; i++) this.arch.update(x, zz); this.setSea(1, at ? zoneAt(x, zz) : z); p.body.place(x, zz, a); p.body.vel.set(Math.sin(a) * 3, 0, Math.cos(a) * 3); this.camBlend = 1; go(); });
+    if (!far) { this.startCam(); go(); } else this.fade(() => { const a = at?.a ?? Math.atan2(PIRATE_ISLAND.x, PIRATE_ISLAND.z), d = ZONES[z].from + 70; let x = at?.x ?? Math.sin(a) * d, zz = at?.z ?? Math.cos(a) * d; for (let i = 0; i < 30 && !at && this.blocked(x, zz, 60); i++) { x += 40; } this.arch.fill(x, zz); this.setSea(1, at ? zoneAt(x, zz) : z); p.body.place(x, zz, a); p.body.vel.set(Math.sin(a) * 3, 0, Math.cos(a) * 3); this.camBlend = 1; go(); });
   }
   /** Apunta el mar más lejano al que has llegado, navegando o con carta. Devuelve si es nuevo. */
   private reach(z: number) { if (z <= this.save.bestZone) return false; this.save.bestZone = z; this.persist(); return true; }
@@ -305,9 +307,15 @@ export class Game {
   }
 
   // ---------- muros del mundo ----------
+  /** Aparta el casco de un suelo de altura H: mira proa, centro y popa. (cx, cz) es el centro de la isla, por si el suelo es llano. */
+  private shoal(v: Vessel, H: (x: number, z: number) => number, cx: number, cz: number, dt: number): boolean {
+    const p = v.pos, y = v.body.yaw, lim = -(v.d.D * 0.75 + 0.5); let hit = false;
+    for (const k of [-0.42, 0, 0.42]) { const x = p.x + Math.sin(y) * v.L * k, z = p.z + Math.cos(y) * v.L * k, h = H(x, z); if (h <= lim) continue; let gx = H(x - 1.5, z) - H(x + 1.5, z), gz = H(x, z - 1.5) - H(x, z + 1.5); if (Math.hypot(gx, gz) < 1e-3) { gx = p.x - cx; gz = p.z - cz; } const n = Math.hypot(gx, gz) || 1; hit = this.push(v, gx / n, gz / n, Math.min(3, (h - lim) * 1.2), dt) || hit; }
+    return hit;
+  }
   wall(v: Vessel, dt: number, mine: boolean) {
-    const p = v.pos; let hit = false; for (const i of this.arch.near(p.x, p.z, this.near)) { const dx = p.x - i.x, dz = p.z - i.z, d = Math.hypot(dx, dz) || 1, m = i.r + v.B * 0.5 + 2; if (d < m) { hit = this.push(v, dx / d, dz / d, m - d, dt) || hit; } }
-    const home = Math.hypot(p.x, p.z + 100) < 380, pir = Math.hypot(p.x - PIRATE_ISLAND.x, p.z - PIRATE_ISLAND.z) < 300, mae = this.villa.dist(p.x, p.z) < 280, tor = this.tor.dist(p.x, p.z) < 290; if (home || pir || mae || tor) { const y = v.body.yaw, H = home ? homeH : mae ? (x: number, z: number) => this.villa.height(x, z) : tor ? (x: number, z: number) => this.tor.height(x, z) : (x: number, z: number) => { const l = v2.set(x, 0, z).applyMatrix4(this.pinv); return pirateH(l.x, l.z); }, lim = -(v.d.D * 0.75 + 0.5); for (const k of [-0.42, 0, 0.42]) { const x = p.x + Math.sin(y) * v.L * k, z = p.z + Math.cos(y) * v.L * k, h = H(x, z); if (h > lim) { let gx = H(x - 1.5, z) - H(x + 1.5, z), gz = H(x, z - 1.5) - H(x, z + 1.5); const l = Math.hypot(gx, gz); if (l < 1e-3) { gx = p.x - (mae ? MASTERS_ISLAND.x : tor ? TORTUGA.x : 0); gz = p.z - (mae ? MASTERS_ISLAND.z : tor ? TORTUGA.z : -100); } const n = Math.hypot(gx, gz) || 1; hit = this.push(v, gx / n, gz / n, Math.min(3, (h - lim) * 1.2), dt) || hit; } } }
+    const p = v.pos; let hit = false; for (const i of this.arch.near(p.x, p.z, this.near)) { if (i.plan) { hit = this.shoal(v, (x, z) => this.arch.height(i, x, z), i.x, i.z, dt) || hit; continue; } const dx = p.x - i.x, dz = p.z - i.z, d = Math.hypot(dx, dz) || 1, m = i.r + v.B * 0.5 + 2; if (d < m) { hit = this.push(v, dx / d, dz / d, m - d, dt) || hit; } }
+    const home = Math.hypot(p.x, p.z + 100) < 380, pir = Math.hypot(p.x - PIRATE_ISLAND.x, p.z - PIRATE_ISLAND.z) < 300, mae = this.villa.dist(p.x, p.z) < 280, tor = this.tor.dist(p.x, p.z) < 290; if (home || pir || mae || tor) { const H = home ? homeH : mae ? (x: number, z: number) => this.villa.height(x, z) : tor ? (x: number, z: number) => this.tor.height(x, z) : (x: number, z: number) => { const l = v2.set(x, 0, z).applyMatrix4(this.pinv); return pirateH(l.x, l.z); }; hit = this.shoal(v, H, mae ? MASTERS_ISLAND.x : tor ? TORTUGA.x : 0, mae ? MASTERS_ISLAND.z : tor ? TORTUGA.z : -100, dt) || hit; }
     if (home && p.z < PIER_Z + 8 + v.L * 0.5 && p.z > -10) { const a = PIER_X - 4.8 - v.B / 2, b = PIER_X + 0.2 + v.B / 2; const y = v.body.yaw; for (const k of [-0.4, 0, 0.4]) { const x = p.x + Math.sin(y) * v.L * k, z = p.z + Math.cos(y) * v.L * k; if (z < PIER_Z + 0.5 && x > a && x < b) { const l = x - a < b - x; hit = this.push(v, l ? -1 : 1, 0, Math.min(x - a, b - x), dt) || hit; } } }
     if (mae) this.villa.walls(v, (nx, nz, d) => this.push(v, nx, nz, d, dt)); if (tor) this.tor.walls(v, (nx, nz, d) => this.push(v, nx, nz, d, dt)); this.ports.walls(v, (nx, nz, d) => this.push(v, nx, nz, d, dt));
     if (hit && mine && this.t - this.wallT > 6) { this.wallT = this.t; this.ui.toast('Bajíos: el casco tocaría fondo', 'aviso'); }
@@ -339,10 +347,10 @@ export class Game {
   get holdHome() { return clamp(this.hold / 1.3); }
   private win() { this.save.won = true; this.persist(); this.winT = 0; this.startCam(); this.enemies.forEach(e => e !== this.boss && e.alive && e.dispose()); this.setMode('victoria'); this.audio.play('campana'); }
   keepSailing() { this.setMode('mar'); this.bossDown = false; this.yaw = this.player.body.yaw + Math.PI; }
-  newLegend() { this.fade(() => { this.save = prestige(this.save); this.persist(); this.clearSea(); this.ports.load(); this.mercado.load(); this.refresh(); this.toTitle(); }); }
-  reset() { const s = this.save.settings; wipe(); this.save = newSave(); this.save.settings = s; this.clearSea(); this.ports.load(); this.mercado.load(); this.refresh(); this.toTitle(); }
+  newLegend() { this.fade(() => { this.save = prestige(this.save); this.persist(); this.clearSea(); this.isles(); this.refresh(); this.toTitle(); }); }
+  reset() { const s = this.save.settings; wipe(); this.save = newSave(); this.save.settings = s; this.clearSea(); this.isles(); this.refresh(); this.toTitle(); }
   /** Sustituye la partida por una copia. */
-  adopt(s: Save) { this.save = s; this.persistRaw(); this.clearSea(); this.ports.load(); this.mercado.load(); this.st = stats(s); this.applySettings(); this.toTitle(); }
+  adopt(s: Save) { this.save = s; this.persistRaw(); this.clearSea(); this.isles(); this.st = stats(s); this.applySettings(); this.toTitle(); }
   toTitle() { this.tutor = 0; this.chart = new Chart(this.save.seen); this.see(0, -40, 520); this.paused = false; this.goArch(); this.obra = null; this.fit = null; this.scaf?.removeFromParent(); this.newPlayer(this.save.faction ? this.specOf(this.save) : { cls: 2, faction: 'noruega', weapon: 0, guns: 0, age: 0.12, armor: 1, ram: 1, sails: 1 }); this.moor(true); this.setMode('titulo'); }
   /** En la portada, el barco del muelle cambia de bandera según el bando que mires. */
   preview(f: Spec['faction']) { if (this.mode !== 'titulo' || this.save.faction) return; const spec: Spec = { cls: 2, faction: f, weapon: 0, guns: 0, age: 0.12, armor: 1, ram: 1, sails: 1 }; void warm(spec).then(() => { if (this.mode !== 'titulo' || this.save.faction || this.player.spec.faction === f) return; const b = this.player.body; this.newPlayer(spec); this.player.body.pos.copy(b.pos); this.player.body.q.copy(b.q); this.moor(); this.player.view.furl = 0.3; }); }
